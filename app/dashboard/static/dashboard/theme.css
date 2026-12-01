@@ -496,3 +496,8 @@
 .nav-badge[hidden] {
     display: none;
 }
+
+/* 5. Sidebar: breathing room before a second section (e.g. Administration). */
+.sidebar .product-nav + .nav-label {
+    margin-top: 22px;
+}

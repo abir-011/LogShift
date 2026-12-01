@@ -25,7 +25,7 @@ from django.utils import timezone
 from dashboard.models import InfrastructureMetric
 from logs.models import LogEvent, Service
 
-from .models import Alert, AlertEvent, AlertRule
+from .models import Alert, AlertEvent, AlertRule, human_seconds
 
 CLEAR_AFTER_CHECKS = 2
 ERROR_LEVELS = ["ERROR", "CRITICAL"]
@@ -113,7 +113,7 @@ def evaluate_heartbeat_missing(rule, now):
             breached=breached,
             summary=(
                 f"{service.service_name} ({service.environment}): no heartbeat "
-                f"for {round(age)} s (threshold {rule.threshold_label})"
+                f"for {human_seconds(age)} (threshold {rule.threshold_label})"
             ),
             details={
                 "service_name": service.service_name,

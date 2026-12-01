@@ -12,6 +12,20 @@ from django.db.models import Q
 from django.utils import timezone
 
 
+def human_seconds(seconds):
+    """45 -> "45 s", 1855 -> "31 min", 7500 -> "2 h 5 min", 200000 -> "2 days"."""
+    seconds = int(round(seconds))
+    if seconds < 120:
+        return f"{seconds} s"
+    minutes = seconds // 60
+    if minutes < 120:
+        return f"{minutes} min"
+    hours = minutes // 60
+    if hours < 48:
+        return f"{hours} h {minutes % 60} min" if minutes % 60 else f"{hours} h"
+    return f"{hours // 24} days"
+
+
 class Severity(models.TextChoices):
     WARNING = "warning", "Warning"
     CRITICAL = "critical", "Critical"
@@ -92,6 +106,8 @@ class AlertRule(models.Model):
 
     @property
     def threshold_label(self):
+        if self.kind == self.KIND_HEARTBEAT_MISSING:
+            return human_seconds(self.threshold)
         unit = self.THRESHOLD_UNITS.get(self.kind, "")
         return f"{self.threshold:g}{unit}"
 

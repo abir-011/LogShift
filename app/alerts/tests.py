@@ -523,3 +523,28 @@ class WorkerTests(AlertTestCase):
         status = AlertWorkerStatus.get()
         self.assertEqual(status.interval_seconds, 10)
         self.assertIsNotNone(status.last_success_at)
+
+
+class ReadableUnitTests(TestCase):
+    def test_human_seconds(self):
+        from .models import human_seconds
+
+        self.assertEqual(human_seconds(45), "45 s")
+        self.assertEqual(human_seconds(1855), "30 min")
+        self.assertEqual(human_seconds(7500), "2 h 5 min")
+        self.assertEqual(human_seconds(7200), "2 h")
+        self.assertEqual(human_seconds(200000), "2 days")
+
+    def test_heartbeat_summary_uses_minutes(self):
+        AlertRule.objects.all().delete()
+        AlertRule.objects.create(
+            name="Service down", kind=AlertRule.KIND_HEARTBEAT_MISSING, threshold=120
+        )
+        Service.objects.create(
+            service_name="auth-service", environment="production",
+            last_heartbeat=NOW - timedelta(seconds=1855),
+        )
+
+        evaluate_all(NOW)
+
+        self.assertIn("no heartbeat for 30 min (threshold 2 min)", Alert.objects.get().summary)

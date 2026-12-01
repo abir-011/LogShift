@@ -1125,6 +1125,17 @@
             margin-bottom: 10px;
         }
 
+        .button.secondary {
+            background: transparent;
+            border-color: var(--border-strong);
+            color: var(--text);
+        }
+
+        .button.secondary:hover:not(:disabled) {
+            background: var(--surface-hover);
+            border-color: var(--border-strong);
+        }
+
         .note-box {
             width: 100%;
             min-height: 64px;
@@ -1611,14 +1622,16 @@
             ["Last checked", T.relative(alert.last_checked_at)],
         ];
 
+        // One primary action: Acknowledge while firing, then Resolve.
+        const firing = alert.status === "firing";
         const actions = el("div", { class: "detail-actions" },
-            alert.status === "firing"
+            firing
                 ? el("button", { class: "button", type: "button", onclick: () => act("acknowledge", false) }, "Acknowledge")
                 : null,
             isOpen
-                ? el("button", { class: "button", type: "button", onclick: () => act("resolve", false) }, "Resolve")
+                ? el("button", { class: firing ? "button secondary" : "button", type: "button", onclick: () => act("resolve", false) }, "Resolve")
                 : null,
-            el("button", { class: "button", type: "button", onclick: () => act("notes", true) }, "Add note"));
+            el("button", { class: isOpen ? "button secondary" : "button", type: "button", onclick: () => act("notes", true) }, "Add note"));
 
         const timeline = el("ol", { class: "timeline" }, alert.events.map(event => {
             const who = event.actor ? ` by ${event.actor}` : event.kind === "fired" || event.kind === "auto_resolved" ? " by LogShift" : "";
