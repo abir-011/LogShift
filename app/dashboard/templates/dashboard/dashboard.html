@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{% if theme_pref == 'light' %}light{% else %}dark{% endif %}" data-theme-pref="{{ theme_pref }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -23,7 +23,7 @@
             /* Muted teal is reserved for interaction and active context. */
             --accent: #70bdb4;
             --accent-strong: #569e96;
-            --accent-soft: rgba(112, 189, 180, 0.14);
+            --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
 
             /* Semantic colours: severity and telemetry, not decoration. */
             --blue: #88b7c8;
@@ -45,7 +45,7 @@
 
         body {
             margin: 0;
-            background: linear-gradient(135deg, #141817 0%, var(--bg) 56%, #101312 100%);
+            background: var(--bg-gradient);
             color: var(--text);
             font-family: var(--ui-font);
             min-height: 100vh;
@@ -208,7 +208,7 @@
             background: var(--accent-soft);
             color: var(--text);
             font-weight: 600;
-            border-color: rgba(112, 189, 180, 0.38);
+            border-color: color-mix(in srgb, var(--accent) 38%, transparent);
             box-shadow: inset 3px 0 0 var(--accent);
         }
 
@@ -432,7 +432,7 @@
         .stat-card:hover {
             transform: translateY(-2px);
             border-color: var(--border-strong);
-            box-shadow: 0 18px 32px rgba(2, 8, 23, 0.33);
+            box-shadow: var(--shadow-hover);
         }
 
         .stat-card:focus-visible {
@@ -464,10 +464,10 @@
             font-size: 15px;
         }
 
-        .blue-icon { background: rgba(136, 183, 200, 0.14); color: var(--blue); }
-        .red-icon { background: rgba(228, 123, 112, 0.14); color: var(--red); }
-        .yellow-icon { background: rgba(215, 170, 77, 0.14); color: var(--yellow); }
-        .green-icon { background: rgba(112, 189, 180, 0.14); color: var(--accent); }
+        .blue-icon { background: color-mix(in srgb, var(--blue) 14%, transparent); color: var(--blue); }
+        .red-icon { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
+        .yellow-icon { background: color-mix(in srgb, var(--yellow) 14%, transparent); color: var(--yellow); }
+        .green-icon { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 
         .stat-value {
             font-size: 31px;
@@ -531,17 +531,17 @@
 
         .health-status.healthy {
             color: var(--green);
-            background: rgba(126, 180, 154, 0.13);
+            background: color-mix(in srgb, var(--green) 13%, transparent);
         }
 
         .health-status.degraded {
             color: var(--yellow);
-            background: rgba(215, 170, 77, 0.13);
+            background: color-mix(in srgb, var(--yellow) 13%, transparent);
         }
 
         .health-status.down {
             color: var(--red);
-            background: rgba(228, 123, 112, 0.13);
+            background: color-mix(in srgb, var(--red) 13%, transparent);
         }
 
         .service-health-details {
@@ -655,7 +655,7 @@
             background: var(--accent-strong);
             border: none;
             border-radius: 6px;
-            color: #f7faf7;
+            color: var(--on-accent);
             font-weight: 600;
             cursor: pointer;
             min-height: 40px;
@@ -735,7 +735,7 @@
             justify-content: space-between;
             align-items: center;
             gap: 10px;
-            background: linear-gradient(90deg, rgba(112, 189, 180, 0.05), transparent 38%);
+            background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 38%);
         }
 
         .logs-heading h2 {
@@ -780,7 +780,7 @@
             padding: 11px 18px;
             margin-top: 0;
             border-top: 1px solid var(--border);
-            background: rgba(0, 0, 0, 0.06);
+            background: var(--inset-tint);
         }
 
         .pagination span {
@@ -852,7 +852,7 @@
         .clickable-row:hover,
         .clickable-row:focus-visible {
             background: var(--surface-hover);
-            box-shadow: inset 3px 0 0 rgba(112, 189, 180, 0.55);
+            box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
         }
 
         .clickable-row.selected-log-row {
@@ -898,33 +898,33 @@
         }
 
         .ERROR {
-            background: rgba(228, 123, 112, 0.12);
+            background: color-mix(in srgb, var(--red) 12%, transparent);
             color: var(--red);
-            border-color: rgba(228, 123, 112, 0.28);
+            border-color: color-mix(in srgb, var(--red) 28%, transparent);
         }
 
         .WARNING {
-            background: rgba(215, 170, 77, 0.12);
+            background: color-mix(in srgb, var(--yellow) 12%, transparent);
             color: var(--yellow);
-            border-color: rgba(215, 170, 77, 0.28);
+            border-color: color-mix(in srgb, var(--yellow) 28%, transparent);
         }
 
         .INFO {
-            background: rgba(136, 183, 200, 0.12);
+            background: color-mix(in srgb, var(--blue) 12%, transparent);
             color: var(--blue);
-            border-color: rgba(136, 183, 200, 0.28);
+            border-color: color-mix(in srgb, var(--blue) 28%, transparent);
         }
 
         .DEBUG {
-            background: rgba(156, 167, 163, 0.11);
+            background: color-mix(in srgb, var(--muted) 11%, transparent);
             color: var(--muted-strong);
-            border-color: rgba(156, 167, 163, 0.24);
+            border-color: color-mix(in srgb, var(--muted) 24%, transparent);
         }
 
         .CRITICAL {
-            background: rgba(198, 94, 89, 0.2);
-            color: #ef948d;
-            border-color: rgba(198, 94, 89, 0.38);
+            background: color-mix(in srgb, var(--critical) 20%, transparent);
+            color: var(--critical-text);
+            border-color: color-mix(in srgb, var(--critical) 38%, transparent);
         }
 
         .empty-state {
@@ -1084,7 +1084,7 @@
         .log-modal {
             position: fixed;
             inset: 0;
-            background: rgba(6, 9, 9, 0.58);
+            background: var(--overlay);
             z-index: 1000;
             opacity: 1;
             transition: opacity 0.2s ease, visibility 0.2s ease;
@@ -1107,7 +1107,7 @@
             max-width: 100%;
             overflow-y: auto;
             border-left: 1px solid var(--border-strong);
-            box-shadow: -22px 0 54px rgba(0, 0, 0, 0.38);
+            box-shadow: var(--drawer-shadow);
             transform: translateX(100%);
             transition: transform 0.24s ease;
         }
@@ -1122,7 +1122,7 @@
             align-items: center;
             padding: 18px 20px 16px;
             border-bottom: 1px solid var(--border);
-            background: linear-gradient(90deg, rgba(112, 189, 180, 0.08), transparent 72%);
+            background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%);
         }
 
         .log-modal-header h2 {
@@ -1371,6 +1371,7 @@
             }
         }
     </style>
+    {% include "dashboard/_theme_head.html" %}
 </head>
 
 <body>
@@ -1435,6 +1436,8 @@
             </a>
         </nav>
         {% endif %}
+
+        {% include "dashboard/_profile_chip.html" %}
 
         <form method="post" action="{% url 'logout' %}" class="logout-form">
             {% csrf_token %}
@@ -1610,6 +1613,7 @@
                 </div>
                 <div class="chart-container">
                     <canvas id="severity-chart"></canvas>
+                    <p class="chart-empty" id="severity-empty" hidden>No logs in this time range</p>
                 </div>
             </div>
 
@@ -1813,10 +1817,10 @@
         const chartFont = "SFMono-Regular, Consolas, Liberation Mono, monospace";
 
         const chartTooltip = {
-            backgroundColor: "#151a19",
-            titleColor: "#edf0e9",
-            bodyColor: "#cbd1ca",
-            borderColor: "#56615e",
+            backgroundColor: cssVar("--chart-tooltip-bg"),
+            titleColor: cssVar("--chart-tooltip-title"),
+            bodyColor: cssVar("--chart-tooltip-body"),
+            borderColor: cssVar("--chart-tooltip-border"),
             borderWidth: 1,
             padding: 10,
             titleFont: { family: chartFont, size: 11, weight: "600" },
@@ -1834,15 +1838,15 @@
                         datasets: [{
                             label: "Logs",
                             data: volumeValues,
-                            borderColor: "#70bdb4",
-                            backgroundColor: "rgba(112, 189, 180, 0.14)",
+                            borderColor: cssVar("--accent"),
+                            backgroundColor: cssVar("--chart-fill"),
                             fill: true,
                             tension: 0.35,
                             borderWidth: 2,
                             pointRadius: 0,
                             pointHoverRadius: 4,
-                            pointHoverBackgroundColor: "#70bdb4",
-                            pointHoverBorderColor: "#151a19",
+                            pointHoverBackgroundColor: cssVar("--accent"),
+                            pointHoverBorderColor: cssVar("--surface"),
                             pointHoverBorderWidth: 2
                         }]
                     },
@@ -1870,14 +1874,14 @@
                             x: {
                                 border: { display: false },
                                 ticks: {
-                                    color: "#9ca7a3",
-                                    font: { family: chartFont, size: 10 },
+                                    color: cssVar("--muted"),
+                                    font: { family: chartFont, size: 11 },
                                     maxRotation: 0,
                                     autoSkip: true,
                                     maxTicksLimit: 8
                                 },
                                 grid: {
-                                    color: "rgba(156, 167, 163, 0.1)",
+                                    color: cssVar("--chart-grid"),
                                     drawTicks: false
                                 }
                             },
@@ -1885,15 +1889,15 @@
                                 beginAtZero: true,
                                 border: { display: false },
                                 ticks: {
-                                    color: "#9ca7a3",
-                                    font: { family: chartFont, size: 10 },
+                                    color: cssVar("--muted"),
+                                    font: { family: chartFont, size: 11 },
                                     precision: 0,
                                     maxTicksLimit: 5,
                                     padding: 8,
                                     callback: value => Number(value).toLocaleString()
                                 },
                                 grid: {
-                                    color: "rgba(156, 167, 163, 0.1)",
+                                    color: cssVar("--chart-grid"),
                                     drawTicks: false
                                 }
                             }
@@ -1917,15 +1921,15 @@
         const severityValues = data.logs_by_level.map(item => item.count);
 
         const severityColors = {
-            CRITICAL: "#c65e59",
-            ERROR: "#e47b70",
-            WARNING: "#d7aa4d",
-            INFO: "#88b7c8",
-            DEBUG: "#9ca7a3"
+            CRITICAL: cssVar("--critical"),
+            ERROR: cssVar("--red"),
+            WARNING: cssVar("--yellow"),
+            INFO: cssVar("--blue"),
+            DEBUG: cssVar("--muted")
         };
 
         const severityBackgroundColors = severityLabels.map(level =>
-            severityColors[level] || "#a993c7"
+            severityColors[level] || cssVar("--violet")
         );
 
         // Create the severity chart once; update its data afterwards.
@@ -1939,9 +1943,9 @@
                         datasets: [{
                             data: severityValues,
                             backgroundColor: severityBackgroundColors,
-                            borderColor: "#1b201f",
+                            borderColor: cssVar("--surface"),
                             borderWidth: 2,
-                            hoverBorderColor: "#56615e",
+                            hoverBorderColor: cssVar("--border-strong"),
                             hoverBorderWidth: 2
                         }]
                     },
@@ -1953,7 +1957,7 @@
                             legend: {
                                 position: "bottom",
                                 labels: {
-                                    color: "#edf0e9",
+                                    color: cssVar("--text"),
                                     usePointStyle: true,
                                     pointStyle: "rectRounded",
                                     boxWidth: 10,
@@ -1988,6 +1992,10 @@
                 severityChart.update("none");
             }
         }
+
+        // Say so when there is nothing to draw, instead of a blank panel.
+        document.getElementById("severity-empty").hidden =
+            severityValues.some(value => value > 0);
     }
 
     async function loadServices() {
@@ -2710,8 +2718,25 @@
         }, 30000);
     }
 
+    // Redraw charts in the new colours when the theme changes.
+    document.addEventListener("logshift:themechange", () => {
+        if (volumeChart) {
+            volumeChart.destroy();
+            volumeChart = null;
+        }
+
+        if (severityChart) {
+            severityChart.destroy();
+            severityChart = null;
+        }
+
+        loadStats();
+    });
+
     initializeDashboard();
 </script>
+
+{% include "dashboard/_profile_settings.html" %}
 
 </body>
 </html>

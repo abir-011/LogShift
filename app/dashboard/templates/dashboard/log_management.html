@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{% if theme_pref == 'light' %}light{% else %}dark{% endif %}" data-theme-pref="{{ theme_pref }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -25,7 +25,7 @@
 
             --accent: #70bdb4;
             --accent-strong: #569e96;
-            --accent-soft: rgba(112, 189, 180, 0.14);
+            --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
 
             --blue: #88b7c8;
             --green: #7eb49a;
@@ -51,12 +51,7 @@
             min-height: 100vh;
             overflow-x: hidden;
             color: var(--text);
-            background: linear-gradient(
-                135deg,
-                #141817 0%,
-                var(--bg) 56%,
-                #101312 100%
-            );
+            background: var(--bg-gradient);
             font-family: var(--ui-font);
             line-height: 1.45;
         }
@@ -217,7 +212,7 @@
         .nav-item.active {
             color: var(--text);
             background: var(--accent-soft);
-            border-color: rgba(112, 189, 180, .38);
+            border-color: color-mix(in srgb, var(--accent) 38%, transparent);
             box-shadow: inset 3px 0 0 var(--accent);
         }
 
@@ -376,7 +371,7 @@
         }
 
         .status.error {
-            color: #f09a90;
+            color: var(--error-text);
         }
 
         .status.success {
@@ -420,7 +415,7 @@
         .card:hover {
             transform: translateY(-2px);
             border-color: var(--border-strong);
-            box-shadow: 0 18px 32px rgba(2, 8, 23, 0.33);
+            box-shadow: var(--shadow-hover);
         }
         .metric-icon {
             position: absolute;
@@ -433,7 +428,7 @@
             border-radius: 6px;
             font-size: 16px;
             font-weight: 700;
-            background: rgba(136, 183, 200, 0.14);
+            background: color-mix(in srgb, var(--blue) 14%, transparent);
             color: var(--blue);
         }
 
@@ -443,7 +438,7 @@
         }
 
         .metric-icon.green {
-            background: rgba(126, 180, 154, 0.14);
+            background: color-mix(in srgb, var(--green) 14%, transparent);
             color: var(--green);
         }
         .metric-value {
@@ -550,7 +545,7 @@
         .button {
             min-height: 40px;
             padding: 9px 15px;
-            color: #102020;
+            color: var(--on-accent-fill);
             background: var(--accent);
             border: 1px solid var(--accent);
             border-radius: 6px;
@@ -575,14 +570,14 @@
         }
 
         .button-danger {
-            color: #ffecea;
-            background: #9e493f;
-            border-color: #b45a50;
+            color: var(--danger-text);
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
         }
 
         .button-danger:hover:not(:disabled) {
-            background: #be5d51;
-            border-color: #be5d51;
+            background: var(--danger-hover);
+            border-color: var(--danger-hover);
         }
 
         /* ==========================================
@@ -737,9 +732,9 @@
             display: inline-block;
             margin: 0;
             padding: 7px 11px;
-            color: #f0a39a;
-            background: rgba(158, 73, 63, 0.16);
-            border: 1px solid rgba(180, 90, 80, 0.5);
+            color: var(--expiry-text);
+            background: var(--expiry-bg);
+            border: 1px solid var(--expiry-border);
             border-radius: 6px;
             font-size: 12px;
             font-weight: 650;
@@ -747,12 +742,12 @@
         }
 
         .warning {
-            background: rgba(107, 82, 37, .18);
-            border-color: #725d39;
+            background: var(--warning-panel-bg);
+            border-color: var(--warning-panel-border);
         }
 
         .warning p {
-            color: #e2c17f;
+            color: var(--warning-panel-text);
         }
 
         .confirmation-row {
@@ -839,6 +834,7 @@
             }
         }
     </style>
+    {% include "dashboard/_theme_head.html" %}
 
 </head>
 <body>
@@ -869,7 +865,9 @@
             <nav class="product-nav" aria-label="Administration">
                 <a href="/administration/logs/" class="nav-item active" aria-current="page"><span class="nav-icon" aria-hidden="true">⌘</span><span class="nav-copy"><span class="nav-title">Log Management</span><span class="nav-description">Review storage and delete logs</span></span></a>
             </nav>
-            <form method="post" action="{% url 'logout' %}" class="logout-form">
+            {% include "dashboard/_profile_chip.html" %}
+
+        <form method="post" action="{% url 'logout' %}" class="logout-form">
                 {% csrf_token %}
                 <button type="submit" class="logout-button"><span aria-hidden="true">↪</span> Logout</button>
             </form>
@@ -1362,5 +1360,7 @@
         loadServices();
         loadDeletionHistory();
     </script>
+{% include "dashboard/_profile_settings.html" %}
+
 </body>
 </html>

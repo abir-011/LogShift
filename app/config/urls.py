@@ -23,6 +23,7 @@ from dashboard.views import (
     infrastructure_home,
     InfrastructureMetricIngestView,
     log_management_home,
+    appearance_preference,
 )
 
 urlpatterns = [
@@ -50,5 +51,10 @@ urlpatterns = [
         "administration/logs/",
         log_management_home,
         name="log-management-home",
+    ),
+    path(
+        "account/appearance/",
+        appearance_preference,
+        name="appearance-preference",
     ),
 ]

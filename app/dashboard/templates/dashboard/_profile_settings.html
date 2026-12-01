@@ -1,0 +1,52 @@
+<div class="settings-backdrop" id="settings-backdrop" hidden data-save-url="{% url 'appearance-preference' %}">
+    <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        {% csrf_token %}
+        <header class="settings-head">
+            <div>
+                <p class="settings-eyebrow">Account</p>
+                <h2 id="settings-title">Profile settings</h2>
+            </div>
+            <button type="button" class="settings-close" data-close-settings aria-label="Close settings">✕</button>
+        </header>
+
+        <div class="settings-section">
+            <p class="settings-label">Signed in as</p>
+            <div class="account-row">
+                <span class="profile-avatar" aria-hidden="true">{{ user.get_username|slice:":1" }}</span>
+                <div class="account-meta">
+                    <strong>{{ user.get_username }}{% if user.is_staff %}<span class="role-pill">STAFF</span>{% endif %}</strong>
+                    {% if user.email %}<span>{{ user.email }}</span>{% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <p class="settings-label" id="appearance-label">Appearance</p>
+            <div class="appearance-grid" role="radiogroup" aria-labelledby="appearance-label">
+                <label class="appearance-option">
+                    <input type="radio" name="appearance" value="light"{% if theme_pref == "light" %} checked{% endif %}>
+                    <span class="thumb light" aria-hidden="true"><i class="t-side"></i><span class="t-main"><i class="t-line"></i><span class="t-cards"><i class="t-card"></i><i class="t-card"></i></span></span></span>
+                    <span class="appearance-name">Light</span>
+                    <span class="appearance-hint">Bright rooms, daytime</span>
+                </label>
+                <label class="appearance-option">
+                    <input type="radio" name="appearance" value="dark"{% if theme_pref == "dark" %} checked{% endif %}>
+                    <span class="thumb dark" aria-hidden="true"><i class="t-side"></i><span class="t-main"><i class="t-line"></i><span class="t-cards"><i class="t-card"></i><i class="t-card"></i></span></span></span>
+                    <span class="appearance-name">Dark</span>
+                    <span class="appearance-hint">The original look</span>
+                </label>
+                <label class="appearance-option">
+                    <input type="radio" name="appearance" value="system"{% if theme_pref == "system" %} checked{% endif %}>
+                    <span class="thumb system" aria-hidden="true"><span class="thumb light"><i class="t-side"></i><span class="t-main"><i class="t-line"></i></span></span><span class="thumb dark"><span class="t-main"><i class="t-line"></i><span class="t-cards"><i class="t-card"></i><i class="t-card"></i></span></span></span></span>
+                    <span class="appearance-name">Match system</span>
+                    <span class="appearance-hint">Follows your OS setting</span>
+                </label>
+            </div>
+        </div>
+
+        <footer class="settings-foot">
+            <span>Saved to your account and used on every page.</span>
+            <span class="settings-status" id="settings-status" role="status" aria-live="polite"></span>
+        </footer>
+    </section>
+</div>

@@ -1,0 +1,12 @@
+{% load static %}
+<script>
+    /* Resolve "Match system" before first paint so the page never flashes. */
+    (function () {
+        var root = document.documentElement;
+        if (root.dataset.themePref === "system") {
+            root.dataset.theme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        }
+    })();
+</script>
+<link rel="stylesheet" href="{% static 'dashboard/theme.css' %}">
+<script src="{% static 'dashboard/theme.js' %}"></script>

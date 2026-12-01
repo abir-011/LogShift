@@ -1,8 +1,11 @@
+import json
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import connection
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.views.decorators.http import require_POST
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,7 +14,7 @@ from rest_framework.permissions import AllowAny
 from logs.authentication import MonitoringAPIKeyAuthentication
 from logs.permissions import can_manage_logs
 from .serializers import InfrastructureMetricSerializer
-from .models import InfrastructureMetric
+from .models import InfrastructureMetric, UserPreference
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAuthenticated
 
@@ -50,6 +53,38 @@ def log_management_home(request):
         raise PermissionDenied
 
     return render(request, "dashboard/log_management.html")
+
+@login_required
+@require_POST
+def appearance_preference(request):
+    """
+    Save the signed-in user's colour theme from Profile settings.
+    Accepts JSON {"theme": "light" | "dark" | "system"} or a form field.
+    """
+    if request.content_type == "application/json":
+        try:
+            payload = json.loads(request.body or b"{}")
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Invalid JSON body."}, status=400)
+        theme = payload.get("theme") if isinstance(payload, dict) else None
+    else:
+        theme = request.POST.get("theme")
+
+    valid_themes = {choice for choice, _ in UserPreference.THEME_CHOICES}
+
+    if theme not in valid_themes:
+        return JsonResponse(
+            {"error": "Theme must be one of: " + ", ".join(sorted(valid_themes)) + "."},
+            status=400,
+        )
+
+    UserPreference.objects.update_or_create(
+        user=request.user,
+        defaults={"theme": theme},
+    )
+
+    return JsonResponse({"theme": theme})
+
 
 class InfrastructureMetricIngestView(APIView):
     permission_classes = [AllowAny]

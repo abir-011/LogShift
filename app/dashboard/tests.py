@@ -5,7 +5,7 @@ from unittest.mock import patch
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import InfrastructureMetric
+from .models import InfrastructureMetric, UserPreference
 
 
 METRICS_URL = "/api/v1/infrastructure/metrics/"
@@ -61,6 +61,138 @@ class DashboardPageTests(TestCase):
         self.client.force_login(self.user)
 
         response = self.client.get("/administration/logs/")
+
+        self.assertEqual(response.status_code, 403)
+
+
+APPEARANCE_URL = "/account/appearance/"
+
+
+class AppearancePreferenceTests(TestCase):
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="viewer",
+            password="test-password",
+        )
+
+    def test_pages_default_to_dark_theme(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get("/")
+
+        self.assertContains(response, 'data-theme="dark"')
+        self.assertContains(response, 'data-theme-pref="dark"')
+        self.assertContains(response, 'id="profile-chip"')
+        self.assertContains(response, 'id="settings-backdrop"')
+
+    def test_saved_theme_is_rendered_on_every_page(self):
+        UserPreference.objects.create(user=self.user, theme="light")
+        self.client.force_login(self.user)
+
+        for url in ["/", "/infrastructure/"]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, 'data-theme="light"')
+                self.assertContains(response, 'data-theme-pref="light"')
+
+    def test_system_theme_is_resolved_in_the_browser(self):
+        UserPreference.objects.create(user=self.user, theme="system")
+        self.client.force_login(self.user)
+
+        response = self.client.get("/")
+
+        self.assertContains(response, 'data-theme-pref="system"')
+        self.assertContains(response, 'data-theme="dark"')
+
+    def test_login_page_follows_system_theme(self):
+        response = self.client.get("/login/")
+
+        self.assertContains(response, 'data-theme-pref="system"')
+        self.assertContains(response, "dashboard/theme.css")
+        self.assertNotContains(response, 'id="profile-chip"')
+
+    def test_saving_requires_sign_in(self):
+        response = self.client.post(
+            APPEARANCE_URL,
+            {"theme": "light"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(UserPreference.objects.exists())
+
+    def test_saving_requires_post(self):
+        self.client.force_login(self.user)
+
+        self.assertEqual(self.client.get(APPEARANCE_URL).status_code, 405)
+
+    def test_signed_in_user_can_save_theme(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            APPEARANCE_URL,
+            {"theme": "light"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"theme": "light"})
+        self.assertEqual(self.user.preference.theme, "light")
+
+    def test_saving_again_updates_the_same_row(self):
+        self.client.force_login(self.user)
+
+        for theme in ["light", "system"]:
+            self.client.post(
+                APPEARANCE_URL,
+                {"theme": theme},
+                content_type="application/json",
+            )
+
+        self.assertEqual(UserPreference.objects.count(), 1)
+        self.assertEqual(UserPreference.objects.get().theme, "system")
+
+    def test_form_encoded_theme_is_accepted(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(APPEARANCE_URL, {"theme": "dark"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(UserPreference.objects.get().theme, "dark")
+
+    def test_unknown_theme_is_rejected(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            APPEARANCE_URL,
+            {"theme": "purple"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(UserPreference.objects.exists())
+
+    def test_malformed_json_is_rejected(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            APPEARANCE_URL,
+            "{not json",
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_saving_enforces_csrf(self):
+        client = self.client_class(enforce_csrf_checks=True)
+        client.force_login(self.user)
+
+        response = client.post(
+            APPEARANCE_URL,
+            {"theme": "light"},
+            content_type="application/json",
+        )
 
         self.assertEqual(response.status_code, 403)
 

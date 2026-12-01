@@ -1,0 +1,473 @@
+/*
+ * LogShift theme layer.
+ *
+ * Each page keeps its own :root block with the dark palette (the default).
+ * This file adds:
+ *   1. tokens that used to be hard-coded colours (dark values),
+ *   2. the light palette under :root[data-theme="light"],
+ *   3. styles for the sidebar profile chip and the Profile settings dialog.
+ *
+ * The active theme is set on <html data-theme="light|dark"> by the server
+ * (from the user's saved preference) and kept in sync by theme.js.
+ */
+
+/* 1. Extra tokens, dark values */
+:root {
+    --red: #e47b70;
+    --yellow: #d7aa4d;
+    --violet: #a993c7;
+    --critical: #c65e59;
+    --critical-text: #ef948d;
+
+    --on-accent: #f7faf7;        /* text on --accent-strong buttons */
+    --on-accent-fill: #102020;   /* text on --accent buttons */
+
+    --bg-gradient: linear-gradient(135deg, #141817 0%, var(--bg) 56%, #101312 100%);
+    --shadow-hover: 0 18px 32px rgba(2, 8, 23, 0.33);
+    --inset-tint: rgba(0, 0, 0, 0.06);
+    --overlay: rgba(6, 9, 9, 0.58);
+    --drawer-shadow: -22px 0 54px rgba(0, 0, 0, 0.38);
+
+    --error-text: #f09a90;
+    --danger-text: #ffecea;
+    --danger-bg: #9e493f;
+    --danger-border: #b45a50;
+    --danger-hover: #be5d51;
+    --expiry-text: #f0a39a;
+    --expiry-bg: rgba(158, 73, 63, 0.16);
+    --expiry-border: rgba(180, 90, 80, 0.5);
+    --warning-panel-bg: rgba(107, 82, 37, 0.18);
+    --warning-panel-border: #725d39;
+    --warning-panel-text: #e2c17f;
+
+    --chart-fill: rgba(112, 189, 180, 0.14);
+    --chart-grid: rgba(156, 167, 163, 0.10);
+    --chart-tooltip-bg: #151a19;
+    --chart-tooltip-title: #edf0e9;
+    --chart-tooltip-body: #cbd1ca;
+    --chart-tooltip-border: #56615e;
+
+    color-scheme: dark;
+}
+
+/* 2. Light palette: same mineral family, lifted. Teal is darkened so
+   text and buttons keep at least 4.5:1 contrast on white. */
+:root[data-theme="light"] {
+    --bg: #f2f4f1;
+    --sidebar: #e9ece8;
+    --surface: #ffffff;
+    --surface-raised: #f7f8f6;
+    --surface-hover: #e8ece9;
+    --input: #fafbf9;
+    --border: #cbd2cd;
+    --border-strong: #a3ada8;
+    --text: #17201e;
+    --muted: #4d5955;   /* a shade darker than you'd expect: small text stays crisp on white */
+    --muted-strong: #34403c;
+
+    --accent: #2a7a71;
+    --accent-strong: #22665e;
+    --accent-soft: rgba(42, 122, 113, 0.10);
+
+    --blue: #336f88;
+    --green: #34775a;
+    --red: #bb4236;
+    --yellow: #94670f;
+    --violet: #6c5697;
+    --critical: #a3342b;
+    --critical-text: #8c2b23;
+
+    --on-accent: #ffffff;
+    --on-accent-fill: #ffffff;
+
+    --shadow: 0 1px 2px rgba(23, 32, 30, 0.05), 0 6px 18px rgba(23, 32, 30, 0.05);
+    --shadow-hover: 0 10px 24px rgba(23, 32, 30, 0.10);
+    --bg-gradient: linear-gradient(135deg, #f6f7f5 0%, var(--bg) 56%, #edf0ec 100%);
+    --inset-tint: rgba(23, 32, 30, 0.03);
+    --overlay: rgba(23, 32, 30, 0.30);
+    --drawer-shadow: -18px 0 44px rgba(23, 32, 30, 0.16);
+
+    --error-text: #b23a2f;
+    --danger-text: #ffffff;
+    --danger-bg: #b23a2f;
+    --danger-border: #9c3229;
+    --danger-hover: #9c3229;
+    --expiry-text: #9c3229;
+    --expiry-bg: rgba(187, 66, 54, 0.08);
+    --expiry-border: rgba(187, 66, 54, 0.35);
+    --warning-panel-bg: #fbf5e8;
+    --warning-panel-border: #e2cc9c;
+    --warning-panel-text: #7a5509;
+
+    --chart-fill: rgba(42, 122, 113, 0.12);
+    --chart-grid: rgba(91, 103, 99, 0.14);
+    --chart-tooltip-bg: #1c2422;
+    --chart-tooltip-title: #f1f3ee;
+    --chart-tooltip-body: #cfd6d0;
+    --chart-tooltip-border: #1c2422;
+
+    color-scheme: light;
+}
+
+/* 2b. Light-mode readability fixes */
+
+/* Disabled buttons: neutral grey instead of a faded colour. */
+:root[data-theme="light"] button:disabled,
+:root[data-theme="light"] button:disabled:hover {
+    background: var(--surface-hover);
+    border-color: var(--border);
+    color: var(--muted);
+    opacity: 1;
+    box-shadow: none;
+}
+
+/* "Coming soon" nav items: muted text rather than see-through. */
+:root[data-theme="light"] .nav-item[aria-disabled="true"] {
+    opacity: 1;
+    color: var(--muted);
+}
+
+:root[data-theme="light"] .nav-item[aria-disabled="true"] .nav-icon,
+:root[data-theme="light"] .nav-item[aria-disabled="true"] .nav-title {
+    color: var(--muted);
+}
+
+:root[data-theme="light"] .nav-status {
+    color: var(--muted-strong);
+    border-color: var(--border-strong);
+}
+
+/* Shared: message shown over a chart that has nothing to draw. */
+.chart-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--technical-font);
+    font-size: 12px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.chart-empty[hidden] {
+    display: none;
+}
+
+/* 3a. Profile chip (sidebar, above Logout) */
+.profile-chip {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-top: auto;
+    padding: 10px 11px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.profile-chip:hover {
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
+}
+
+.profile-chip:focus-visible,
+.settings-close:focus-visible,
+.appearance-option:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* The chip now takes the "push to bottom" role that Logout had. */
+.sidebar .profile-chip + .logout-form {
+    margin-top: 8px;
+    padding-top: 0;
+}
+
+.profile-avatar {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+    font: 700 13px var(--technical-font);
+    text-transform: uppercase;
+}
+
+.profile-copy {
+    min-width: 0;
+    flex: 1;
+}
+
+.profile-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.profile-sub {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.profile-caret {
+    color: var(--muted);
+    font-size: 16px;
+}
+
+/* 3b. Profile settings dialog */
+.settings-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: var(--overlay);
+}
+
+.settings-backdrop[hidden] {
+    display: none;
+}
+
+.settings-dialog {
+    width: min(560px, 100%);
+    max-height: calc(100vh - 32px);
+    overflow: auto;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--drawer-shadow);
+    font-family: var(--ui-font);
+}
+
+.settings-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 12px;
+    padding: 20px 22px 16px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%);
+}
+
+.settings-eyebrow {
+    margin: 0 0 5px;
+    color: var(--accent);
+    font: 700 10px var(--technical-font);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.settings-head h2 {
+    margin: 0;
+    font-size: 18px;
+    letter-spacing: -0.4px;
+}
+
+.settings-close {
+    width: 32px;
+    height: 32px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted-strong);
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.settings-close:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+}
+
+.settings-section {
+    padding: 18px 22px;
+}
+
+.settings-section + .settings-section {
+    border-top: 1px solid var(--border);
+}
+
+.settings-label {
+    margin: 0 0 12px;
+    color: var(--muted-strong);
+    font: 700 11px var(--technical-font);
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+}
+
+.account-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.account-row .profile-avatar {
+    width: 42px;
+    height: 42px;
+    font-size: 15px;
+}
+
+.account-meta {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.account-meta strong {
+    color: var(--text);
+    font-size: 15px;
+}
+
+.role-pill {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted-strong);
+    font: 600 10px var(--technical-font);
+    letter-spacing: 0.3px;
+    vertical-align: 2px;
+}
+
+.appearance-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.appearance-option {
+    position: relative;
+    display: grid;
+    gap: 8px;
+    padding: 8px 8px 10px;
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.appearance-option:hover {
+    border-color: var(--border-strong);
+}
+
+.appearance-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.appearance-option:has(input:checked) {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.appearance-name {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.appearance-name::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    flex: none;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 50%;
+}
+
+.appearance-option:has(input:checked) .appearance-name::before {
+    border-color: var(--accent);
+    background: radial-gradient(var(--accent) 45%, transparent 50%);
+}
+
+.appearance-hint {
+    margin-top: -4px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+/* Mini page thumbnails. Fixed colours on purpose: each one depicts a theme. */
+.thumb {
+    display: flex;
+    height: 62px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 5px;
+}
+
+.thumb i { display: block; }
+.thumb .t-side { width: 26%; }
+.thumb .t-main { flex: 1; display: grid; align-content: start; gap: 5px; padding: 7px; }
+.thumb .t-line { width: 55%; height: 5px; border-radius: 3px; }
+.thumb .t-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.thumb .t-card { height: 18px; border-radius: 3px; }
+
+.thumb.light .t-side { background: #e9ece8; }
+.thumb.light .t-main { background: #f2f4f1; }
+.thumb.light .t-line { background: #2a7a71; }
+.thumb.light .t-card { background: #ffffff; border: 1px solid #d4dad6; }
+
+.thumb.dark .t-side { background: #161a1a; }
+.thumb.dark .t-main { background: #111514; }
+.thumb.dark .t-line { background: #70bdb4; }
+.thumb.dark .t-card { background: #1b201f; border: 1px solid #394240; }
+
+.thumb.system > .thumb {
+    flex: 1;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+}
+
+.settings-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 22px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.settings-status {
+    font: 11px var(--technical-font);
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.settings-status.show { opacity: 1; }
+.settings-status.ok { color: var(--green); }
+.settings-status.error { color: var(--red); }
+
+@media (max-width: 520px) {
+    .appearance-grid { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-status { transition: none; }
+}

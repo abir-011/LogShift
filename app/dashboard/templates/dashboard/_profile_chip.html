@@ -1,0 +1,8 @@
+<button type="button" class="profile-chip" id="profile-chip" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-backdrop">
+    <span class="profile-avatar" aria-hidden="true">{{ user.get_username|slice:":1" }}</span>
+    <span class="profile-copy">
+        <span class="profile-name">{{ user.get_username }}</span>
+        <span class="profile-sub">Profile &amp; settings</span>
+    </span>
+    <span class="profile-caret" aria-hidden="true">›</span>
+</button>

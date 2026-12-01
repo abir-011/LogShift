@@ -1,10 +1,29 @@
 <!DOCTYPE html>
-<html lang="en">
+{# Nobody is signed in yet, so follow the OS setting until we know whose preference to use. #}
+<html lang="en" data-theme="dark" data-theme-pref="system">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Log in | LogShift</title>
+    {% include "dashboard/_theme_head.html" %}
     <style>
+        :root {
+            /* Shared LogShift palette (dark); theme.css supplies the light values. */
+            --bg: #111514;
+            --surface: #1b201f;
+            --input: #151a19;
+            --border: #394240;
+            --border-strong: #56615e;
+            --text: #edf0e9;
+            --muted: #9ca7a3;
+            --accent: #70bdb4;
+            --accent-strong: #569e96;
+            --shadow: 0 16px 36px rgba(5, 8, 8, 0.24);
+            --radius: 8px;
+            --radius-lg: 11px;
+            --ui-font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+        }
+
         * {
             box-sizing: border-box;
         }
@@ -15,18 +34,20 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            background: #0b1120;
-            color: #e5e7eb;
-            font-family: Arial, sans-serif;
+            padding: 24px;
+            background: var(--bg-gradient);
+            color: var(--text);
+            font-family: var(--ui-font);
         }
 
         .login-card {
             width: 100%;
             max-width: 400px;
             padding: 36px;
-            background: #151e30;
-            border: 1px solid #263449;
-            border-radius: 12px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow);
         }
 
         h1 {
@@ -36,7 +57,7 @@
 
         .subtitle {
             margin: 0 0 28px;
-            color: #94a3b8;
+            color: var(--muted);
             font-size: 14px;
         }
 
@@ -50,15 +71,17 @@
             width: 100%;
             padding: 12px;
             margin-bottom: 20px;
-            border: 1px solid #334155;
-            border-radius: 6px;
-            background: #0b1120;
-            color: #fff;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius);
+            background: var(--input);
+            color: var(--text);
+            font: inherit;
             font-size: 15px;
         }
 
         input:focus {
-            outline: 2px solid #38bdf8;
+            outline: 2px solid var(--accent);
+            outline-offset: 1px;
             border-color: transparent;
         }
 
@@ -66,21 +89,28 @@
             width: 100%;
             padding: 12px;
             border: 0;
-            border-radius: 6px;
-            background: #0ea5e9;
-            color: #fff;
+            border-radius: var(--radius);
+            background: var(--accent-strong);
+            color: var(--on-accent);
+            font: inherit;
             font-size: 15px;
-            font-weight: bold;
+            font-weight: 600;
             cursor: pointer;
         }
 
         button:hover {
-            background: #0284c7;
+            background: var(--accent);
+            color: var(--on-accent-fill);
+        }
+
+        :root[data-theme="light"] button:hover {
+            background: var(--accent);
+            color: var(--on-accent);
         }
 
         .error {
             margin-bottom: 18px;
-            color: #f87171;
+            color: var(--error-text);
             font-size: 14px;
         }
     </style>
