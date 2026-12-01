@@ -328,7 +328,7 @@
 
         .stats {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(5, minmax(0, 1fr));
             gap: 14px;
             margin-bottom: 22px;
         }
@@ -539,6 +539,23 @@
         }
 
         .stat-card[data-kpi="services"][data-state="alert"] { --card-accent: var(--red); }
+
+        a.stat-card {
+            display: block;
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .stat-card[data-kpi="alerts"][data-state="critical"] { --card-accent: var(--red); }
+        .stat-card[data-kpi="alerts"][data-state="warning"] { --card-accent: var(--yellow); }
+        .stat-card[data-kpi="alerts"][data-state="critical"] .stat-icon {
+            background: color-mix(in srgb, var(--red) 14%, transparent);
+            color: var(--red);
+        }
+        .stat-card[data-kpi="alerts"][data-state="warning"] .stat-icon {
+            background: color-mix(in srgb, var(--yellow) 14%, transparent);
+            color: var(--yellow);
+        }
         .stat-card[data-kpi="services"][data-state="alert"] .stat-icon {
             background: color-mix(in srgb, var(--red) 14%, transparent);
             color: var(--red);
@@ -1049,6 +1066,10 @@
                 grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 12px;
             }
+
+            .stat-card[data-kpi="alerts"] {
+                grid-column: 1 / -1;
+            }
         }
 
         @media (max-width: 980px) {
@@ -1493,14 +1514,7 @@
                     <span class="nav-description">Explore and analyse logs</span>
                 </span>
             </a>
-            <div class="nav-item" aria-disabled="true">
-                <span class="nav-icon" aria-hidden="true">ϟ</span>
-                <span class="nav-copy">
-                    <span class="nav-title">Resolve</span>
-                    <span class="nav-description">Alerts, diagnostics &amp; actions</span>
-                </span>
-                <span class="nav-status">COMING SOON</span>
-            </div>
+            {% include "dashboard/_nav_resolve.html" %}
         </nav>
 
         {% if user.is_staff and perms.logs.delete_logevent %}
@@ -1553,6 +1567,16 @@
         <!-- KPI cards: golden signals. They follow the time range, service
              and environment filters, but not severity. -->
         <section class="stats" aria-label="Key indicators">
+            <a class="stat-card" data-tone="service" data-kpi="alerts" href="/resolve/"
+                aria-label="Open alerts. Go to Resolve">
+                <div class="stat-top">
+                    <span class="stat-label">Open alerts</span>
+                    <div class="stat-icon green-icon" aria-hidden="true">ϟ</div>
+                </div>
+                <div class="stat-value" id="kpi-alerts">-</div>
+                <p class="stat-delta" id="kpi-alerts-delta"></p>
+                <p class="stat-context" id="kpi-alerts-context"></p>
+            </a>
             <div class="stat-card" data-tone="error" data-kpi="errors"
                 role="button" tabindex="0" aria-label="Error rate. Show error logs"
                 onclick="handleKpiClick('errors')"
@@ -3042,6 +3066,38 @@
         }
 
         loadStats();
+    });
+
+    // Open alerts card: fed by the sidebar badge's summary (alerts-badge.js).
+    document.addEventListener("logshift:alertsummary", event => {
+        const summary = event.detail;
+        const card = document.querySelector('.stat-card[data-kpi="alerts"]');
+
+        card.dataset.state = summary.critical > 0
+            ? "critical"
+            : summary.warning > 0 ? "warning" : "ok";
+
+        const value = document.getElementById("kpi-alerts");
+        value.textContent = String(summary.firing);
+        const unit = document.createElement("span");
+        unit.className = "stat-unit";
+        unit.textContent = "firing";
+        value.appendChild(unit);
+
+        const parts = [];
+        if (summary.critical) parts.push(`${summary.critical} critical`);
+        if (summary.warning) parts.push(`${summary.warning} warning`);
+        const delta = document.getElementById("kpi-alerts-delta");
+        delta.textContent = parts.join(" · ");
+        delta.className = `stat-delta ${summary.critical ? "bad" : summary.warning ? "notable" : ""}`.trim();
+
+        let context = summary.acknowledged
+            ? `${summary.acknowledged} acknowledged`
+            : summary.firing ? "Not acknowledged yet" : "All rules passing";
+        if (!summary.worker.healthy) {
+            context = "Alert checks aren't running";
+        }
+        document.getElementById("kpi-alerts-context").textContent = context;
     });
 
     document.getElementById("log-time-zone").textContent =

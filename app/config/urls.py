@@ -17,6 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from django.contrib.auth import views as auth_views
+from alerts.views import resolve_home
 from dashboard.views import (
     health_check,
     dashboard_home,
@@ -29,6 +30,7 @@ from dashboard.views import (
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("logs.urls")),
+    path("api/v1/", include("alerts.urls")),
     path("health/", health_check, name="health-check"),
     path(
         "login/",
@@ -52,6 +54,7 @@ urlpatterns = [
         log_management_home,
         name="log-management-home",
     ),
+    path("resolve/", resolve_home, name="resolve-home"),
     path(
         "account/appearance/",
         appearance_preference,

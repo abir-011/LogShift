@@ -1453,14 +1453,7 @@
                     <span class="nav-description">Explore and analyse logs</span>
                 </span>
             </a>
-            <div class="nav-item" aria-disabled="true">
-                <span class="nav-icon" aria-hidden="true">ϟ</span>
-                <span class="nav-copy">
-                    <span class="nav-title">Resolve</span>
-                    <span class="nav-description">Alerts, diagnostics &amp; actions</span>
-                </span>
-                <span class="nav-status">COMING SOON</span>
-            </div>
+            {% include "dashboard/_nav_resolve.html" %}
         </nav>
 
         {% if user.is_staff and perms.logs.delete_logevent %}

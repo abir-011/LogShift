@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{% if theme_pref == 'light' %}light{% else %}dark{% endif %}" data-theme-pref="{{ theme_pref }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resolve | LogShift</title>
+
+
+    <style>
+        :root {
+            /* Shared LogShift dashboard palette */
+            --bg: #111514;
+            --sidebar: #161a1a;
+            --surface: #1b201f;
+            --surface-raised: #222827;
+            --surface-hover: #293130;
+            --input: #151a19;
+
+            --border: #394240;
+            --border-strong: #56615e;
+
+            --text: #edf0e9;
+            --muted: #9ca7a3;
+            --muted-strong: #cbd1ca;
+
+            --accent: #70bdb4;
+            --accent-strong: #569e96;
+            --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+
+            --blue: #88b7c8;
+            --green: #7eb49a;
+
+            --shadow: 0 16px 36px rgba(5, 8, 8, 0.24);
+
+            --radius: 8px;
+            --radius-lg: 11px;
+
+            --sidebar-width: 252px;
+
+            --ui-font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+            --technical-font: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-width: 320px;
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: var(--text);
+            background: var(--bg-gradient);
+            font-family: var(--ui-font);
+            line-height: 1.45;
+        }
+
+        button,
+        input,
+        select {
+            font: inherit;
+        }
+
+        /* ==========================================
+        Main layout
+        ========================================== */
+
+        .layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* ==========================================
+        Sidebar
+        ========================================== */
+
+        .sidebar {
+            position: sticky;
+            top: 0;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            width: var(--sidebar-width);
+            height: 100vh;
+            min-height: 0;
+            padding: 26px 16px;
+            background: var(--sidebar);
+            border-right: 1px solid var(--border);
+        }
+
+        .brand {
+            padding: 0 12px;
+            margin-bottom: 30px;
+            color: var(--text);
+        }
+
+        .brand-lockup {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-mark {
+            display: flex;
+            align-items: end;
+            gap: 3px;
+            height: 28px;
+        }
+
+        .brand-mark span {
+            display: block;
+            width: 5px;
+            border-radius: 4px;
+            background: var(--accent);
+        }
+
+        .brand-mark span:nth-child(1) {
+            height: 13px;
+            opacity: .72;
+        }
+
+        .brand-mark span:nth-child(2) {
+            height: 22px;
+            opacity: .86;
+        }
+
+        .brand-mark span:nth-child(3) {
+            height: 28px;
+        }
+
+        .brand-name {
+            font-size: 22px;
+            font-weight: 720;
+            letter-spacing: -0.8px;
+        }
+
+        .brand-context,
+        .nav-label,
+        .section-kicker {
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+        }
+        .field-label {
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 10px;
+            font-weight: 650;
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+        }
+        .summary-grid .section-kicker {
+            font-family: var(--technical-font);
+            font-size: 11px;
+            font-weight: 650;
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+        }
+        .brand-context {
+            display: block;
+            margin-top: 3px;
+            font-family: var(--technical-font);
+            font-size: 9px;
+            letter-spacing: .75px;
+        }
+
+        .nav-label {
+            padding: 0 12px;
+            margin: 0 0 14px;
+            letter-spacing: 1.35px;
+        }
+
+        .product-nav {
+            display: grid;
+            gap: 7px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-height: 58px;
+            padding: 10px 11px;
+            color: var(--muted);
+            border: 1px solid transparent;
+            border-radius: 8px;
+            text-decoration: none;
+            transition:
+                background-color .16s ease,
+                color .16s ease,
+                border-color .16s ease;
+        }
+
+        .nav-item:hover {
+            background: var(--surface-hover);
+            color: var(--text);
+        }
+
+        .nav-item[aria-disabled="true"] {
+            cursor: not-allowed;
+            opacity: 0.58;
+        }
+
+        .nav-item[aria-disabled="true"]:hover {
+            background: transparent;
+            color: var(--muted);
+        }
+
+        .nav-item.active {
+            color: var(--text);
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+            box-shadow: inset 3px 0 0 var(--accent);
+        }
+
+        .nav-icon {
+            width: 20px;
+            color: var(--muted-strong);
+            font-size: 19px;
+            line-height: 1;
+            text-align: center;
+        }
+
+        .nav-item.active .nav-icon {
+            color: var(--accent);
+        }
+
+        .nav-copy {
+            min-width: 0;
+        }
+
+        .nav-title {
+            display: block;
+            color: inherit;
+            font-size: 14px;
+            font-weight: 650;
+        }
+
+        .nav-description {
+            display: block;
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.3;
+        }
+        .nav-status {
+            margin-left: auto;
+            flex-shrink: 0;
+            padding: 4px 6px;
+            color: var(--muted);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-family: var(--technical-font);
+            font-size: 8px;
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+        }
+        /* Logout and sidebar footer */
+
+        .logout-form {
+            padding: 20px 0 0;
+            margin-top: auto;
+            margin-bottom: 12px;
+        }
+
+        .logout-button {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            padding: 12px;
+            color: var(--text);
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            font: inherit;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .logout-button:hover {
+            background: var(--surface);
+            border-color: var(--border-strong);
+        }
+
+        .sidebar-footer {
+            padding: 15px 12px;
+            margin-top: 0;
+            color: var(--muted);
+            border-top: 1px solid var(--border);
+            font-size: 12px;
+            line-height: 1.8;
+        }
+
+        .sidebar-footer strong {
+            color: var(--muted-strong);
+            font-family: var(--technical-font);
+            font-size: 10px;
+            letter-spacing: .45px;
+            text-transform: uppercase;
+        }
+
+        /* ==========================================
+        Main content and page heading
+        ========================================== */
+
+        .main {
+            flex: 1;
+            min-width: 0;
+            padding: 30px 34px 42px;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            padding-bottom: 20px;
+            margin-bottom: 24px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .page-eyebrow {
+            margin: 0 0 5px;
+            color: var(--accent);
+            font-family: var(--technical-font);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .main h1,
+        .main h2 {
+            margin: 0;
+            color: var(--text);
+            font-family: var(--ui-font);
+        }
+
+        .main h1 {
+            font-size: 27px;
+            font-weight: 720;
+            letter-spacing: -.9px;
+        }
+
+        .main h2 {
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: -.3px;
+        }
+
+        .page-subtitle,
+        .section-subtitle {
+            margin: 7px 0 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        /* ==========================================
+        Status messages
+        ========================================== */
+
+        .status {
+            min-height: 0;
+            margin: 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .status.error {
+            color: var(--error-text);
+        }
+
+        .status.success {
+            color: var(--green);
+        }
+
+        /* ==========================================
+        Summary cards
+        ========================================== */
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 26px;
+        }
+
+        .card {
+            position: relative;
+            min-height: 150px;
+            padding: 18px;
+            overflow: hidden;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .card::before {
+            position: absolute;
+            top: 0;
+            left: 18px;
+            width: 42px;
+            height: 2px;
+            content: "";
+            background: var(--accent);
+            opacity: 0.85;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            border-color: var(--border-strong);
+            box-shadow: var(--shadow-hover);
+        }
+        .metric-icon {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            display: grid;
+            place-items: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 700;
+            background: color-mix(in srgb, var(--blue) 14%, transparent);
+            color: var(--blue);
+        }
+
+        .metric-icon.teal {
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        .metric-icon.green {
+            background: color-mix(in srgb, var(--green) 14%, transparent);
+            color: var(--green);
+        }
+        .metric-value {
+            display: block;
+            margin-top: 21px;
+            color: var(--text);
+            font-size: 31px;
+            font-weight: 720;
+            letter-spacing: -0.8px;
+            font-variant-numeric: tabular-nums;
+            overflow-wrap: anywhere;
+        }
+
+        .summary-grid article:nth-child(2) .metric-value,
+        .summary-grid article:nth-child(3) .metric-value {
+            font-size: 23px;
+            letter-spacing: -0.6px;
+        }
+
+        .metric-caption {
+            display: block;
+            margin: 8px 0 0;
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.35;
+        }
+
+        /* ==========================================
+        Panels and section headings
+        ========================================== */
+
+        .panel {
+            padding: 18px 20px;
+            margin-top: 14px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow);
+        }
+
+        .panel-heading {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 16px;
+        }
+        .panel .section-kicker {
+            font-family: var(--technical-font);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+        }
+        /* ==========================================
+        Filters and form fields
+        ========================================== */
+
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+            align-items: end;
+            gap: 12px;
+        }
+
+        .field {
+            display: grid;
+            gap: 7px;
+            min-width: 0;
+        }
+
+        input,
+        select {
+            width: 100%;
+            min-height: 40px;
+            font-family: var(--ui-font);
+            font-size: 13px;
+            padding: 9px 10px;
+            color: var(--text);
+            background: var(--input);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+
+        input:hover,
+        select:hover {
+            border-color: var(--border-strong);
+        }
+
+        input::placeholder {
+            color: var(--muted);
+            opacity: .75;
+        }
+
+        input[type="checkbox"] {
+            width: 18px;
+            min-height: 18px;
+            accent-color: var(--accent);
+        }
+
+        /* ==========================================
+        Buttons
+        ========================================== */
+
+        .button {
+            min-height: 40px;
+            padding: 9px 15px;
+            color: var(--on-accent-fill);
+            background: var(--accent);
+            border: 1px solid var(--accent);
+            border-radius: 6px;
+            font-family: var(--ui-font);
+            font-size: 13px;
+            font-weight: 650;
+            cursor: pointer;
+            transition:
+                background-color .16s ease,
+                border-color .16s ease,
+                opacity .16s ease;
+        }
+
+        .button:hover:not(:disabled) {
+            background: var(--accent-strong);
+            border-color: var(--accent-strong);
+        }
+
+        .button:disabled {
+            cursor: not-allowed;
+            opacity: .45;
+        }
+
+        .button-danger {
+            color: var(--danger-text);
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+        }
+
+        .button-danger:hover:not(:disabled) {
+            background: var(--danger-hover);
+            border-color: var(--danger-hover);
+        }
+
+        /* ==========================================
+        Deletion History
+        ========================================== */
+
+        .history-entry {
+            padding: 14px 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .history-entry:first-child {
+            border-top: none;
+        }
+
+        .history-entry-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .history-entry-heading strong {
+            color: var(--text);
+            font-size: 14px;
+        }
+
+        .history-entry-heading span {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .history-entry p {
+            margin: 5px 0;
+            color: var(--muted);
+            font-size: 13px;
+            overflow-wrap: anywhere;
+        }
+
+        .history-entry p strong {
+            color: var(--text);
+        }
+
+        .history-pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 14px;
+            margin-top: 16px;
+        }
+
+        .history-pagination[hidden] {
+            display: none;
+        }
+
+        /* ==========================================
+        Deletion preview and confirmation
+        ========================================== */
+
+        .preview {
+            display: none;
+            padding: 15px;
+            margin-top: 18px;
+            background: var(--surface-raised);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+
+        .preview.visible {
+            display: block;
+        }
+
+        .preview-count {
+            margin: 8px 0;
+            color: var(--text);
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .criteria {
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 12px;
+            overflow-wrap: anywhere;
+        }
+
+        .criteria-item {
+            display: grid;
+            grid-template-columns: 160px minmax(0, 1fr);
+            align-items: center;
+            gap: 12px;
+            padding: 9px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .criteria-item:last-child {
+            border-bottom: none;
+        }
+
+        .criteria-label {
+            color: var(--muted);
+            font-family: var(--ui-font);
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .criteria-value {
+            color: var(--text);
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+
+        .criteria-section {
+            margin-top: 18px;
+        }
+
+        .criteria-section h3 {
+            margin: 0 0 12px;
+            color: var(--text);
+            font-size: 13px;
+        }
+
+        .criteria-header {
+            display: grid;
+            grid-template-columns: 160px minmax(0, 1fr);
+            gap: 12px;
+            padding: 8px 0;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 700;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .preview-expiry-row {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 12px;
+            padding-top: 12px;
+            margin-top: 14px;
+            border-top: 1px solid var(--border);
+        }
+
+        .preview-expiry-row strong {
+            color: var(--text);
+            font-size: 12px;
+        }
+
+        .preview-expiry {
+            display: inline-block;
+            margin: 0;
+            padding: 7px 11px;
+            color: var(--expiry-text);
+            background: var(--expiry-bg);
+            border: 1px solid var(--expiry-border);
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 650;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .warning {
+            background: var(--warning-panel-bg);
+            border-color: var(--warning-panel-border);
+        }
+
+        .warning p {
+            color: var(--warning-panel-text);
+        }
+
+        .confirmation-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 15px 0;
+            color: var(--text);
+            font-size: 13px;
+        }
+
+        .confirmation-row input {
+            flex: 0 0 auto;
+            width: 18px;
+            min-height: 18px;
+            accent-color: var(--accent);
+        }
+
+        .growth-note {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        /* ==========================================
+        Focus accessibility
+        ========================================== */
+
+        .nav-item:focus-visible,
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        /* ==========================================
+        Responsive layout
+        Matches the main dashboard behaviour
+        ========================================== */
+
+        @media (max-width: 1050px) {
+            .main {
+                padding: 26px;
+            }
+
+            .summary-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .filter-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 750px) {
+            .sidebar {
+                display: none;
+            }
+
+            .main {
+                padding: 22px 16px;
+            }
+
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 14px;
+            }
+
+            .main h1 {
+                font-size: 21px;
+            }
+        }
+
+        @media (max-width: 520px) {
+            .summary-grid,
+            .filter-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .panel {
+                padding: 17px;
+            }
+        }
+
+        /* ---- Resolve page ---- */
+
+        .resolve-topbar {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .worker-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 10px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 11px;
+            white-space: nowrap;
+        }
+
+        .worker-status::before {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--muted);
+            content: "";
+        }
+
+        .worker-status.ok { color: var(--green); }
+        .worker-status.ok::before { background: var(--green); }
+        .worker-status.stale {
+            border-color: var(--warning-panel-border);
+            background: var(--warning-panel-bg);
+            color: var(--warning-panel-text);
+        }
+        .worker-status.stale::before { background: var(--yellow); }
+
+        .alert-counts {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+
+        .count-card {
+            padding: 14px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            background: var(--surface);
+        }
+
+        .count-card .count-label {
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 11px;
+            font-weight: 650;
+            text-transform: uppercase;
+        }
+
+        .count-card .count-value {
+            margin-top: 8px;
+            font-size: 28px;
+            font-weight: 720;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .count-card.critical.has-alerts {
+            border-color: color-mix(in srgb, var(--red) 45%, var(--border));
+            background: color-mix(in srgb, var(--red) 8%, var(--surface));
+        }
+        .count-card.critical.has-alerts .count-value { color: var(--red); }
+        .count-card.warning.has-alerts {
+            border-color: color-mix(in srgb, var(--yellow) 45%, var(--border));
+            background: color-mix(in srgb, var(--yellow) 8%, var(--surface));
+        }
+        .count-card.warning.has-alerts .count-value { color: var(--yellow); }
+
+        .tabs {
+            display: flex;
+            gap: 22px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tab {
+            padding: 10px 0;
+            border: 0;
+            border-bottom: 2px solid transparent;
+            border-radius: 0;
+            background: transparent;
+            color: var(--muted);
+            font: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .tab:hover { color: var(--text); }
+        .tab[aria-selected="true"] {
+            border-bottom-color: var(--accent);
+            color: var(--text);
+        }
+
+        .tab-count {
+            margin-left: 4px;
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 11px;
+        }
+
+        .resolve-split {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(340px, 0.9fr);
+            gap: 16px;
+            align-items: start;
+        }
+
+        .alert-list {
+            display: grid;
+            gap: 8px;
+        }
+
+        .alert-row {
+            display: grid;
+            grid-template-columns: 4px minmax(0, 1fr) auto;
+            gap: 12px;
+            width: 100%;
+            padding: 12px 14px 12px 0;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface);
+            color: var(--text);
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .alert-row:hover { border-color: var(--border-strong); }
+        .alert-row[aria-pressed="true"] {
+            border-color: var(--accent);
+            box-shadow: inset 0 0 0 1px var(--accent);
+        }
+
+        .alert-row .stripe {
+            align-self: stretch;
+            margin: -12px 0;
+            background: var(--muted);
+        }
+
+        .alert-row.critical .stripe { background: var(--red); }
+        .alert-row.warning .stripe { background: var(--yellow); }
+        .alert-row.acknowledged .stripe { background: var(--border-strong); }
+
+        .alert-row-title {
+            display: block;
+            font-size: 14px;
+            font-weight: 650;
+        }
+
+        .alert-row-meta {
+            display: block;
+            margin-top: 3px;
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 11px;
+        }
+
+        .alert-row-side {
+            display: grid;
+            justify-items: end;
+            gap: 4px;
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 11px;
+            white-space: nowrap;
+        }
+
+        .severity-pill,
+        .status-pill {
+            display: inline-block;
+            padding: 3px 7px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            font-family: var(--technical-font);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+        }
+
+        .severity-pill.critical {
+            border-color: color-mix(in srgb, var(--red) 30%, transparent);
+            background: color-mix(in srgb, var(--red) 12%, transparent);
+            color: var(--red);
+        }
+
+        .severity-pill.warning {
+            border-color: color-mix(in srgb, var(--yellow) 30%, transparent);
+            background: color-mix(in srgb, var(--yellow) 12%, transparent);
+            color: var(--yellow);
+        }
+
+        .status-pill {
+            border-color: var(--border);
+            color: var(--muted-strong);
+        }
+
+        .status-pill.firing { color: var(--red); }
+        .status-pill.resolved { color: var(--green); }
+
+        .empty-state {
+            padding: 34px 20px;
+            border: 1px dashed var(--border);
+            border-radius: var(--radius-lg);
+            color: var(--muted);
+            text-align: center;
+        }
+
+        .empty-state strong {
+            display: block;
+            margin-bottom: 4px;
+            color: var(--text);
+            font-size: 14px;
+        }
+
+        .detail-panel {
+            position: sticky;
+            top: 20px;
+            padding: 18px 20px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            background: var(--surface);
+            box-shadow: var(--shadow);
+        }
+
+        .detail-panel h2 {
+            margin: 8px 0 4px;
+            font-size: 18px;
+        }
+
+        .detail-scope {
+            margin: 0 0 12px;
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 12px;
+        }
+
+        .detail-summary {
+            margin: 0 0 14px;
+            color: var(--muted-strong);
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .facts {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin: 0 0 16px;
+        }
+
+        .fact {
+            padding: 10px;
+            border-radius: var(--radius);
+            background: var(--surface-raised);
+        }
+
+        .fact dt {
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 10px;
+            text-transform: uppercase;
+        }
+
+        .fact dd {
+            margin: 4px 0 0;
+            font-size: 14px;
+            font-weight: 650;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .detail-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .note-box {
+            width: 100%;
+            min-height: 64px;
+            margin-bottom: 8px;
+            padding: 9px 10px;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius);
+            background: var(--input);
+            color: var(--text);
+            font: inherit;
+            font-size: 13px;
+            resize: vertical;
+        }
+
+        .action-message {
+            min-height: 16px;
+            margin: 0 0 12px;
+            font-size: 12px;
+        }
+
+        .action-message.error { color: var(--error-text); }
+        .action-message.ok { color: var(--green); }
+
+        .timeline {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            border-top: 1px solid var(--border);
+        }
+
+        .timeline li {
+            display: grid;
+            grid-template-columns: 118px minmax(0, 1fr);
+            gap: 10px;
+            padding: 9px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 12px;
+        }
+
+        .timeline time {
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 11px;
+        }
+
+        .timeline .note {
+            display: block;
+            margin-top: 3px;
+            color: var(--muted-strong);
+            white-space: pre-wrap;
+        }
+
+        .panel-title {
+            margin: 0 0 10px;
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 11px;
+            font-weight: 650;
+            text-transform: uppercase;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .data-table th {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 11px;
+            font-weight: 650;
+            text-align: left;
+            text-transform: uppercase;
+        }
+
+        .data-table td {
+            padding: 11px 12px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        .data-table tr.clickable { cursor: pointer; }
+        .data-table tr.clickable:hover td { background: var(--surface-hover); }
+
+        .mono {
+            font-family: var(--technical-font);
+            font-size: 12px;
+        }
+
+        .muted { color: var(--muted); }
+
+        .threshold-input {
+            width: 84px;
+            padding: 6px 8px;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius);
+            background: var(--input);
+            color: var(--text);
+            font: inherit;
+            font-size: 13px;
+        }
+
+        .rule-note {
+            margin: 12px 0 0;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .rule-note a { color: var(--accent); }
+
+        .nav-item.active .nav-badge { box-shadow: 0 0 0 2px var(--surface); }
+
+        @media (max-width: 1100px) {
+            .resolve-split { grid-template-columns: 1fr; }
+            .detail-panel { position: static; }
+        }
+
+        @media (max-width: 700px) {
+            .alert-counts { grid-template-columns: 1fr; }
+            .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+    </style>
+    {% include "dashboard/_theme_head.html" %}
+
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-lockup">
+                    <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+                    <span class="brand-name">LogShift</span>
+                </div>
+                <span class="brand-context">Observability Console</span>
+            </div>
+            <div class="nav-label">PRODUCT</div>
+            <nav class="product-nav" aria-label="Product navigation">
+                <a href="/" class="nav-item"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-copy"><span class="nav-title">Observe</span><span class="nav-description">System health &amp; activity</span></span></a>
+                <a href="/infrastructure/" class="nav-item"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-copy"><span class="nav-title">Infrastructure</span><span class="nav-description">Monitor infrastructure resources</span></span></a>
+                <a href="/#logs-section" class="nav-item"><span class="nav-icon" aria-hidden="true">⌕</span><span class="nav-copy"><span class="nav-title">Investigate</span><span class="nav-description">Explore and analyse logs</span></span></a>
+            {% include "dashboard/_nav_resolve.html" with active=True %}
+            </nav>
+            {% if user.is_staff and perms.logs.delete_logevent %}
+            <div class="nav-label">Administration</div>
+            <nav class="product-nav" aria-label="Administration">
+                <a href="/administration/logs/" class="nav-item"><span class="nav-icon" aria-hidden="true">⌘</span><span class="nav-copy"><span class="nav-title">Log Management</span><span class="nav-description">Review storage and delete logs</span></span></a>
+            </nav>
+            {% endif %}
+            {% include "dashboard/_profile_chip.html" %}
+
+        <form method="post" action="{% url 'logout' %}" class="logout-form">
+                {% csrf_token %}
+                <button type="submit" class="logout-button"><span aria-hidden="true">↪</span> Logout</button>
+            </form>
+            <div class="sidebar-footer"><strong>LogShift</strong><br>Observe. Investigate. Resolve.</div>
+        </aside>
+
+        <main class="main" data-can-manage="{% if can_manage_alerts %}true{% else %}false{% endif %}">
+            {% csrf_token %}
+            <header class="topbar resolve-topbar">
+                <div>
+                    <p class="page-eyebrow">Resolve</p>
+                    <h1>Alerts</h1>
+                    <p class="page-subtitle">Problems LogShift found on its own, and what was done about them.</p>
+                </div>
+                <span class="worker-status" id="worker-status" role="status">Checking…</span>
+            </header>
+
+            <section class="alert-counts" aria-label="Open alerts">
+                <div class="count-card critical" id="count-critical-card">
+                    <div class="count-label">Critical</div>
+                    <div class="count-value" id="count-critical">—</div>
+                </div>
+                <div class="count-card warning" id="count-warning-card">
+                    <div class="count-label">Warning</div>
+                    <div class="count-value" id="count-warning">—</div>
+                </div>
+                <div class="count-card">
+                    <div class="count-label">Acknowledged</div>
+                    <div class="count-value" id="count-acknowledged">—</div>
+                </div>
+            </section>
+
+            <div class="tabs" role="tablist" aria-label="Alert views">
+                <button class="tab" role="tab" id="tab-open" data-tab="open" aria-selected="true" aria-controls="panel-open">Open<span class="tab-count" id="tab-open-count"></span></button>
+                <button class="tab" role="tab" id="tab-history" data-tab="history" aria-selected="false" aria-controls="panel-history">History</button>
+                {% if can_manage_alerts %}
+                <button class="tab" role="tab" id="tab-rules" data-tab="rules" aria-selected="false" aria-controls="panel-rules">Rules</button>
+                {% endif %}
+            </div>
+
+            <section id="panel-open" role="tabpanel" aria-labelledby="tab-open">
+                <div class="resolve-split">
+                    <div class="alert-list" id="open-list" aria-live="polite">
+                        <div class="empty-state">Loading alerts…</div>
+                    </div>
+                    <aside class="detail-panel" id="detail-panel" aria-live="polite">
+                        <div class="empty-state" style="border: 0; padding: 20px 0;">
+                            <strong>Select an alert</strong>
+                            Its evidence, actions and timeline show here.
+                        </div>
+                    </aside>
+                </div>
+            </section>
+
+            <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+                <div class="resolve-split">
+                    <div class="panel" style="padding: 0; overflow: hidden;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Alert</th>
+                                    <th>Severity</th>
+                                    <th>Started</th>
+                                    <th>Lasted</th>
+                                    <th>Resolved by</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-body">
+                                <tr><td colspan="5" class="muted">Loading…</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="history-pagination" id="history-pagination" hidden style="padding: 12px;">
+                            <button class="button" id="history-prev" type="button">Previous</button>
+                            <span class="muted mono" id="history-page"></span>
+                            <button class="button" id="history-next" type="button">Next</button>
+                        </div>
+                    </div>
+                    <aside class="detail-panel" id="history-detail" aria-live="polite">
+                        <div class="empty-state" style="border: 0; padding: 20px 0;">
+                            <strong>Select an alert</strong>
+                            See what happened and who resolved it.
+                        </div>
+                    </aside>
+                </div>
+            </section>
+
+            {% if can_manage_alerts %}
+            <section id="panel-rules" role="tabpanel" aria-labelledby="tab-rules" hidden>
+                <div class="panel" style="padding: 0; overflow: hidden;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Rule</th>
+                                <th>Type</th>
+                                <th>Applies to</th>
+                                <th>Severity</th>
+                                <th>Threshold</th>
+                                <th>Open</th>
+                                <th>Enabled</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rules-body">
+                            <tr><td colspan="7" class="muted">Loading…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="action-message" id="rules-message" role="status"></p>
+                <p class="rule-note">Change a threshold and press Enter to save. To add a rule or change its window or service, use <a href="/admin/alerts/alertrule/">Django admin</a>.</p>
+            </section>
+            {% endif %}
+        </main>
+    </div>
+
+<script>
+(function () {
+    "use strict";
+
+    const T = window.LogShiftTime;
+    const main = document.querySelector(".main");
+    const canManage = main.dataset.canManage === "true";
+    const csrfToken = () =>
+        (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1]
+        || document.querySelector("input[name=csrfmiddlewaretoken]").value;
+
+    let activeTab = "open";
+    let selectedId = null;
+    let historyPage = 1;
+
+    function el(tag, attrs = {}, ...children) {
+        const node = document.createElement(tag);
+        Object.entries(attrs).forEach(([key, value]) => {
+            if (value === null || value === undefined || value === false) return;
+            if (key === "class") node.className = value;
+            else if (key === "text") node.textContent = value;
+            else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+            else node.setAttribute(key, value === true ? "" : value);
+        });
+        children.flat().forEach(child => {
+            if (child === null || child === undefined || child === false) return;
+            node.append(child instanceof Node ? child : document.createTextNode(child));
+        });
+        return node;
+    }
+
+    async function api(url, options = {}) {
+        const response = await fetch(url, {
+            credentials: "same-origin",
+            ...options,
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrfToken(),
+                ...(options.headers || {}),
+            },
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.error || data.detail || `HTTP ${response.status}`);
+        }
+        return data;
+    }
+
+    // "34.2%" for rates and disk, "16 min" for heartbeat ages.
+    function formatValue(value, unit) {
+        if (value === null || value === undefined) return "—";
+        if (unit === "s") return T.duration(value * 1000);
+        return `${Number(value).toFixed(1).replace(/\.0$/, "")}${unit}`;
+    }
+
+    function scopeLabel(alert) {
+        const d = alert.details || {};
+        if (d.service_name) return `${d.service_name} · ${d.environment}`;
+        if (alert.scope_key === "disk") return "Root filesystem";
+        return alert.scope_key;
+    }
+
+    function openFor(alert) {
+        const end = alert.resolved_at ? new Date(alert.resolved_at) : new Date();
+        return T.duration(end - new Date(alert.started_at));
+    }
+
+    // ---- Summary ----
+
+    async function loadSummary() {
+        try {
+            const s = await api("/api/v1/alerts/summary/");
+            setCount("critical", s.critical);
+            setCount("warning", s.warning);
+            document.getElementById("count-acknowledged").textContent = s.acknowledged;
+            document.getElementById("tab-open-count").textContent = s.open ? `(${s.open})` : "";
+            renderWorker(s.worker);
+        } catch (error) {
+            console.error("Alert summary error:", error);
+        }
+    }
+
+    function setCount(kind, value) {
+        document.getElementById(`count-${kind}`).textContent = value;
+        document.getElementById(`count-${kind}-card`).classList.toggle("has-alerts", value > 0);
+    }
+
+    function renderWorker(worker) {
+        const badge = document.getElementById("worker-status");
+        if (!worker.last_success_at) {
+            badge.className = "worker-status stale";
+            badge.textContent = "Alert checks haven't run yet";
+            badge.title = "Start the alerts container (docker compose up -d alerts).";
+            return;
+        }
+        badge.className = `worker-status ${worker.healthy ? "ok" : "stale"}`;
+        badge.textContent = worker.healthy
+            ? `Checked ${T.relative(worker.last_success_at)}`
+            : `Alert checks stopped ${T.relative(worker.last_success_at)}`;
+        badge.title = `Last successful check: ${T.preciseWithZone(worker.last_success_at, { ms: false })}`
+            + (worker.has_error ? ". The last check failed; see the alerts container logs." : "");
+    }
+
+    // ---- Open alerts ----
+
+    async function loadOpen() {
+        const list = document.getElementById("open-list");
+        try {
+            const data = await api("/api/v1/alerts/?status=open&page_size=100");
+            renderOpen(data.results);
+        } catch (error) {
+            list.replaceChildren(el("div", { class: "empty-state", text: "Couldn't load alerts. Try refreshing." }));
+        }
+    }
+
+    function renderOpen(alerts) {
+        const list = document.getElementById("open-list");
+
+        if (!alerts.length) {
+            list.replaceChildren(el("div", { class: "empty-state" },
+                el("strong", { text: "No open alerts" }),
+                "Every enabled rule is passing."));
+            if (selectedId !== null && activeTab === "open") {
+                selectedId = null;
+                resetDetail("detail-panel");
+            }
+            return;
+        }
+
+        list.replaceChildren(...alerts.map(alert => {
+            const acknowledged = alert.status === "acknowledged";
+            return el("button", {
+                type: "button",
+                class: `alert-row ${acknowledged ? "acknowledged" : alert.severity}`,
+                "aria-pressed": String(alert.id === selectedId),
+                "data-id": alert.id,
+                onclick: () => selectAlert(alert.id, "detail-panel"),
+            },
+                el("span", { class: "stripe", "aria-hidden": "true" }),
+                el("span", {},
+                    el("span", { class: "alert-row-title", text: alert.title }),
+                    el("span", { class: "alert-row-meta",
+                        text: `${scopeLabel(alert)} · ${formatValue(alert.observed_value, alert.unit)} vs ${formatValue(alert.threshold, alert.unit)}` })),
+                el("span", { class: "alert-row-side" },
+                    acknowledged
+                        ? el("span", { class: "status-pill", text: `Ack · ${alert.acknowledged_by || "someone"}` })
+                        : el("span", { class: `severity-pill ${alert.severity}`, text: alert.severity }),
+                    el("span", { text: openFor(alert), title: `Since ${T.preciseWithZone(alert.started_at, { ms: false })}` })));
+        }));
+    }
+
+    // ---- Detail panel ----
+
+    function resetDetail(panelId) {
+        const panel = document.getElementById(panelId);
+        panel.replaceChildren(el("div", { class: "empty-state", style: "border: 0; padding: 20px 0;" },
+            el("strong", { text: "Select an alert" }),
+            "Its evidence, actions and timeline show here."));
+    }
+
+    async function selectAlert(id, panelId) {
+        selectedId = id;
+        document.querySelectorAll(".alert-row").forEach(row =>
+            row.setAttribute("aria-pressed", String(Number(row.dataset.id) === id)));
+        history.replaceState(null, "", `#alert-${id}`);
+
+        try {
+            const alert = await api(`/api/v1/alerts/${id}/`);
+            renderDetail(alert, panelId);
+        } catch (error) {
+            document.getElementById(panelId).replaceChildren(
+                el("div", { class: "empty-state", text: "Couldn't load this alert." }));
+        }
+    }
+
+    function renderDetail(alert, panelId) {
+        const panel = document.getElementById(panelId);
+        const isOpen = alert.status !== "resolved";
+        const message = el("p", { class: "action-message", role: "status" });
+        const note = el("textarea", {
+            class: "note-box",
+            placeholder: isOpen ? "What you found or did (optional for resolve)" : "Add a note for the record",
+            "aria-label": "Note",
+            maxlength: "2000",
+        });
+
+        async function act(action, needsNote) {
+            const text = note.value.trim();
+            if (needsNote && !text) {
+                message.className = "action-message error";
+                message.textContent = "Write a note first.";
+                note.focus();
+                return;
+            }
+            try {
+                const updated = await api(`/api/v1/alerts/${alert.id}/${action}/`, {
+                    method: "POST",
+                    body: JSON.stringify({ note: text }),
+                });
+                renderDetail(updated, panelId);
+                refresh();
+                window.LogShiftAlerts?.refresh();
+            } catch (error) {
+                message.className = "action-message error";
+                message.textContent = error.message;
+            }
+        }
+
+        note.addEventListener("input", () => { message.textContent = ""; });
+
+        const facts = [
+            ["Now", formatValue(alert.observed_value, alert.unit)],
+            ["Peak", formatValue(alert.peak_value, alert.unit)],
+            ["Threshold", formatValue(alert.threshold, alert.unit)],
+            ["Started", T.relative(alert.started_at)],
+            [isOpen ? "Open for" : "Lasted", openFor(alert)],
+            ["Last checked", T.relative(alert.last_checked_at)],
+        ];
+
+        const actions = el("div", { class: "detail-actions" },
+            alert.status === "firing"
+                ? el("button", { class: "button", type: "button", onclick: () => act("acknowledge", false) }, "Acknowledge")
+                : null,
+            isOpen
+                ? el("button", { class: "button", type: "button", onclick: () => act("resolve", false) }, "Resolve")
+                : null,
+            el("button", { class: "button", type: "button", onclick: () => act("notes", true) }, "Add note"));
+
+        const timeline = el("ol", { class: "timeline" }, alert.events.map(event => {
+            const who = event.actor ? ` by ${event.actor}` : event.kind === "fired" || event.kind === "auto_resolved" ? " by LogShift" : "";
+            const extra = event.detail && (event.detail.note || event.detail.reason);
+            return el("li", {},
+                el("time", { datetime: event.at, title: T.preciseWithZone(event.at, { ms: false }), text: T.precise(event.at, { ms: false }).slice(5) }),
+                el("span", {},
+                    `${event.label}${who}`,
+                    extra ? el("span", { class: "note", text: extra }) : null));
+        }));
+
+        panel.replaceChildren(
+            el("div", {},
+                el("span", { class: `severity-pill ${alert.severity}`, text: alert.severity }), " ",
+                el("span", { class: `status-pill ${alert.status}`, text: alert.status })),
+            el("h2", { text: alert.title }),
+            el("p", { class: "detail-scope", text: scopeLabel(alert) }),
+            el("p", { class: "detail-summary", text: alert.summary }),
+            el("dl", { class: "facts" }, facts.map(([label, value]) =>
+                el("div", { class: "fact" }, el("dt", { text: label }), el("dd", { text: value })))),
+            el("p", { class: "panel-title", text: "Actions" }),
+            note,
+            actions,
+            message,
+            el("p", { class: "panel-title", text: "Timeline" }),
+            timeline);
+    }
+
+    // ---- History ----
+
+    async function loadHistory(page = historyPage) {
+        historyPage = page;
+        const body = document.getElementById("history-body");
+        try {
+            const data = await api(`/api/v1/alerts/?status=resolved&page=${page}`);
+            renderHistory(data);
+        } catch (error) {
+            body.replaceChildren(el("tr", {}, el("td", { colspan: "5", class: "muted", text: "Couldn't load history." })));
+        }
+    }
+
+    function renderHistory(data) {
+        const body = document.getElementById("history-body");
+
+        if (!data.results.length) {
+            body.replaceChildren(el("tr", {}, el("td", { colspan: "5", class: "muted", text: "No resolved alerts yet." })));
+        } else {
+            body.replaceChildren(...data.results.map(alert => el("tr", {
+                class: "clickable",
+                tabindex: "0",
+                onclick: () => selectAlert(alert.id, "history-detail"),
+                onkeydown: event => { if (event.key === "Enter") selectAlert(alert.id, "history-detail"); },
+            },
+                el("td", {}, el("strong", { text: alert.title }), el("div", { class: "muted mono", text: scopeLabel(alert) })),
+                el("td", {}, el("span", { class: `severity-pill ${alert.severity}`, text: alert.severity })),
+                el("td", { class: "mono", text: T.precise(alert.started_at, { ms: false }), title: T.relative(alert.started_at) }),
+                el("td", { class: "mono", text: openFor(alert) }),
+                el("td", { text: alert.resolved_by || "Automatically" }))));
+        }
+
+        const totalPages = Math.max(1, Math.ceil(data.count / 25));
+        const pager = document.getElementById("history-pagination");
+        pager.hidden = totalPages <= 1;
+        document.getElementById("history-page").textContent = `Page ${historyPage} of ${totalPages}`;
+        document.getElementById("history-prev").disabled = !data.previous;
+        document.getElementById("history-next").disabled = !data.next;
+    }
+
+    document.getElementById("history-prev").addEventListener("click", () => loadHistory(historyPage - 1));
+    document.getElementById("history-next").addEventListener("click", () => loadHistory(historyPage + 1));
+
+    // ---- Rules ----
+
+    async function loadRules() {
+        if (!canManage) return;
+        const body = document.getElementById("rules-body");
+        try {
+            const data = await api("/api/v1/alert-rules/");
+            renderRules(data.rules);
+        } catch (error) {
+            body.replaceChildren(el("tr", {}, el("td", { colspan: "7", class: "muted", text: "Couldn't load rules." })));
+        }
+    }
+
+    function rulesMessage(text, ok) {
+        const message = document.getElementById("rules-message");
+        message.className = `action-message ${ok ? "ok" : "error"}`;
+        message.textContent = text;
+    }
+
+    async function updateRule(rule, changes) {
+        try {
+            await api(`/api/v1/alert-rules/${rule.id}/`, { method: "PATCH", body: JSON.stringify(changes) });
+            rulesMessage(`Saved “${rule.name}”. It applies from the next check.`, true);
+        } catch (error) {
+            rulesMessage(`Couldn't save “${rule.name}”: ${error.message}`, false);
+        }
+        loadRules();
+    }
+
+    function renderRules(rules) {
+        const body = document.getElementById("rules-body");
+        body.replaceChildren(...rules.map(rule => {
+            const scope = [rule.service_name || "All services", rule.environment || "all environments"].join(" · ");
+            const extra = rule.kind === "error_rate"
+                ? ` over ${rule.window_minutes} min, at least ${rule.min_events} events` : "";
+
+            const threshold = el("input", {
+                class: "threshold-input",
+                type: "number",
+                min: "0",
+                step: "any",
+                value: String(rule.threshold),
+                "aria-label": `Threshold for ${rule.name} (${rule.unit === "s" ? "seconds" : "percent"})`,
+            });
+            threshold.addEventListener("keydown", event => {
+                if (event.key === "Enter") {
+                    const value = Number(threshold.value);
+                    if (!threshold.value || Number.isNaN(value)) {
+                        rulesMessage("Enter a number for the threshold.", false);
+                        return;
+                    }
+                    updateRule(rule, { threshold: value });
+                }
+            });
+
+            const toggle = el("input", {
+                type: "checkbox",
+                checked: rule.enabled,
+                "aria-label": `${rule.enabled ? "Disable" : "Enable"} ${rule.name}`,
+            });
+            toggle.addEventListener("change", () => updateRule(rule, { enabled: toggle.checked }));
+
+            return el("tr", {},
+                el("td", {}, el("strong", { text: rule.name })),
+                el("td", { class: "muted", text: rule.kind_label }),
+                el("td", { class: "mono", text: scope }),
+                el("td", {}, el("span", { class: `severity-pill ${rule.severity}`, text: rule.severity })),
+                el("td", {}, threshold, el("span", { class: "muted mono", text: ` ${rule.unit}${extra}` })),
+                el("td", { class: "mono", text: String(rule.open_alerts ?? 0) }),
+                el("td", {}, toggle));
+        }));
+    }
+
+    // ---- Tabs and refresh ----
+
+    function showTab(name) {
+        activeTab = name;
+        document.querySelectorAll(".tab").forEach(tab =>
+            tab.setAttribute("aria-selected", String(tab.dataset.tab === name)));
+        ["open", "history", "rules"].forEach(panel => {
+            const node = document.getElementById(`panel-${panel}`);
+            if (node) node.hidden = panel !== name;
+        });
+        if (name === "history") loadHistory(1);
+        if (name === "rules") loadRules();
+        if (name !== "open") history.replaceState(null, "", `#${name}`);
+    }
+
+    document.querySelectorAll(".tab").forEach(tab =>
+        tab.addEventListener("click", () => showTab(tab.dataset.tab)));
+
+    function refresh() {
+        loadSummary();
+        if (activeTab === "open") loadOpen();
+        if (activeTab === "history") loadHistory();
+    }
+
+    // Deep links: #history, #rules, #alert-12.
+    const hash = location.hash.slice(1);
+    if (hash === "history" || (hash === "rules" && canManage)) {
+        showTab(hash);
+    } else if (hash.startsWith("alert-")) {
+        selectAlert(Number(hash.slice(6)), "detail-panel");
+    }
+
+    refresh();
+    setInterval(() => {
+        // Don't redraw the selected alert while someone is typing a note.
+        if (document.activeElement && document.activeElement.classList.contains("note-box")) {
+            loadSummary();
+            return;
+        }
+        refresh();
+        if (selectedId !== null && activeTab === "open") selectAlert(selectedId, "detail-panel");
+    }, 30000);
+})();
+</script>
+{% include "dashboard/_profile_settings.html" %}
+
+</body>
+</html>

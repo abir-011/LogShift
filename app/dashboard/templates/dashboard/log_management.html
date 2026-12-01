@@ -852,14 +852,7 @@
                 <a href="/" class="nav-item"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-copy"><span class="nav-title">Observe</span><span class="nav-description">System health &amp; activity</span></span></a>
                 <a href="/infrastructure/" class="nav-item"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-copy"><span class="nav-title">Infrastructure</span><span class="nav-description">Monitor infrastructure resources</span></span></a>
                 <a href="/#logs-section" class="nav-item"><span class="nav-icon" aria-hidden="true">⌕</span><span class="nav-copy"><span class="nav-title">Investigate</span><span class="nav-description">Explore and analyse logs</span></span></a>
-            <div class="nav-item" aria-disabled="true">
-                <span class="nav-icon" aria-hidden="true">ϟ</span>
-                <span class="nav-copy">
-                    <span class="nav-title">Resolve</span>
-                    <span class="nav-description">Alerts, diagnostics &amp; actions</span>
-                </span>
-                <span class="nav-status">COMING SOON</span>
-            </div>
+            {% include "dashboard/_nav_resolve.html" %}
             </nav>
             <div class="nav-label">Administration</div>
             <nav class="product-nav" aria-label="Administration">
