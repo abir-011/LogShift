@@ -11,7 +11,10 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
+import sys
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -26,17 +29,35 @@ if ENV_FILE.exists():
 
             if line and not line.startswith("#") and "=" in line:
                 key, value = line.split("=", 1)
-                os.environ.setdefault(key.strip(), value.strip())
+                value = value.strip()
+
+                # Allow optionally quoted values, e.g. SECRET_KEY="abc".
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                    value = value[1:-1]
+
+                os.environ.setdefault(key.strip(), value)
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-local-dev-key")
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DEBUG", "False").lower() == "true"
+
+RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == "test"
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# Only local development (DEBUG=True) and the test runner may fall back
+# to the insecure key. Anything else must provide SECRET_KEY.
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+
+if not SECRET_KEY:
+    if DEBUG or RUNNING_TESTS:
+        SECRET_KEY = "django-insecure-local-dev-key"
+    else:
+        raise ImproperlyConfigured(
+            "SECRET_KEY must be set when DEBUG is not True."
+        )
 
 ALLOWED_HOSTS = os.environ.get(
     "ALLOWED_HOSTS", "localhost,127.0.0.1"
@@ -60,6 +81,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -138,6 +160,17 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Serve collected static files (e.g. Django admin CSS) from Gunicorn.
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -165,5 +198,25 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "log_ingest": "60/min",
         "log_batch": "10/min",
+        "log_query": "300/min",
     },
 }
+
+
+# HTTPS hardening
+# Enable once LogShift is served over HTTPS behind a reverse proxy
+# (for example Caddy or Tailscale Serve). Leave disabled for plain HTTP,
+# otherwise browsers will not send the session and CSRF cookies.
+HTTPS_ENABLED = os.environ.get("LOGSHIFT_HTTPS", "False").lower() == "true"
+
+if HTTPS_ENABLED:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Comma-separated list of trusted origins, e.g. https://logshift.example.org
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
