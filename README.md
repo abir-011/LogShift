@@ -207,6 +207,8 @@ LogShift was manually deployed to AWS using Amazon EC2 and Amazon ECR.
 
 The application image is built locally and pushed to a private Amazon ECR repository.
 
+> These manual steps describe the original Phase 2 setup. Releases are now automated; see [CI/CD Pipeline](#cicd-pipeline).
+
 ECR repository:
 
 ```text
@@ -497,9 +499,10 @@ docker compose up -d --force-recreate db
 
 - [x] Phase 1 — Local application and Docker Compose setup.
 - [x] Phase 2 — Manual AWS deployment using EC2 and ECR.
-- [ ] Phase 3 — CI/CD automation and Terraform infrastructure.
-- [ ] Phase 4 — Migration to Google Cloud Platform.
-- [ ] Phase 5 — Optional Kubernetes deployment.
+- [x] Phase 3 — CI/CD automation and Terraform infrastructure.
+- [x] Phase 4 — Dashboard redesign, event inspection and service health monitoring.
+- [ ] Phase 5 — Migration to Google Cloud Platform.
+- [ ] Phase 6 — Optional Kubernetes deployment.
 
 ## Learning Objectives
 
@@ -523,7 +526,7 @@ This project demonstrates practical experience with:
 
 ## CI/CD Pipeline
 
-LogShift uses GitHub Actions to automate testing and Docker image publishing, followed by automatic deployment on AWS EC2.
+LogShift uses GitHub Actions to test the application, publish a Docker image to Amazon ECR, and trigger the deployment on AWS EC2 over SSH.
 
 ### Pipeline Architecture
 
@@ -531,67 +534,67 @@ LogShift uses GitHub Actions to automate testing and Docker image publishing, fo
 Developer pushes code to GitHub (main)
                 |
                 v
-        GitHub Actions
+   GitHub Actions (.github/workflows/ci-cd.yml)
                 |
                 v
-       Run Django Tests
+   Run Django tests against PostgreSQL 16
                 |
-          Tests Pass?
-                |
-                v
-        Build Docker Image
+          Tests pass?
                 |
                 v
-       Push Image to Amazon ECR
+        Build Docker image
+                |
+                v
+     Push image to Amazon ECR
+   (commit SHA tag + latest tag)
+                |
+                v
+  Check EC2 is running, discover its public IP,
+  temporarily allow SSH from the runner IP
+                |
+                v
+   SSH to EC2 and run scripts/deploy.sh
+                |
+                v
+  Pull SHA image -> run migrations -> recreate web
+                |
+                v
+           Health check
+           /          \
+        Pass          Fail
          |              |
-      SHA Tag        latest Tag
+      Success    Roll back to previous image
                 |
                 v
-          AWS EC2 Instance
-                |
-                v
-       Cron-based Image Polling
-          (Every 5 Minutes)
-                |
-                v
-       Compare Running Image
-          with Latest SHA
-                |
-                v
-       Pull and Deploy New Image
-                |
-                v
-         Health Check
-          /       \
-       Pass       Fail
-        |           |
-     Success      Rollback
+  Revoke temporary SSH rule (always, on job exit)
 ```
 
 ### Technologies Used
 
-- **GitHub Actions:** Runs automated tests and builds Docker images.
+- **GitHub Actions:** Runs automated tests, builds and publishes the Docker image, and triggers deployment.
 - **Amazon ECR:** Stores versioned Docker images using Git commit SHA tags and a `latest` tag.
 - **Amazon EC2:** Hosts the containerized LogShift application and PostgreSQL database.
 - **Docker Compose:** Manages application and database containers.
-- **Bash:** Automates image detection, deployment, health checks, and rollback.
-- **Cron:** Checks ECR every five minutes for newly published images.
+- **Bash (`scripts/deploy.sh`):** Resolves the latest SHA image, runs migrations, deploys, health-checks and rolls back.
 
 ### Deployment Strategy
 
-The pipeline uses a pull-based deployment strategy.
+The pipeline uses a push-based deployment triggered from GitHub Actions.
 
 1. A push to `main` triggers GitHub Actions.
 2. Django tests run against a PostgreSQL service.
-3. On successful tests, a Docker image is built and pushed to ECR.
-4. EC2 periodically checks ECR for the latest published image.
-5. If a new commit SHA is detected, EC2 pulls and deploys it.
-6. The deployment script verifies application health and attempts to restore the previous image if deployment fails.
+3. On successful tests, a Docker image is built and pushed to ECR with the commit SHA and `latest` tags.
+4. The workflow confirms the EC2 instance is running and discovers its current public IP.
+5. It temporarily authorizes SSH from the runner's IP and runs `scripts/deploy.sh` on EC2.
+6. `deploy.sh` pulls the SHA-tagged image and runs `python manage.py migrate` in a one-off container. If migrations fail, the running container is left untouched.
+7. It recreates only the `web` service and polls `/health/` (12 attempts, 5 seconds apart). If the check fails, it restores the previous image.
+8. The temporary SSH rule is revoked when the job exits, whether it succeeded or failed.
 
 ### Design Considerations
 
-- Pull-based deployment avoids exposing SSH access to external GitHub-hosted runners.
-- Deployment locking prevents overlapping deployment executions.
+- SSH ingress for the runner exists only for the duration of the deployment job.
+- Deployment locking (`flock`) prevents overlapping deployments.
 - PostgreSQL is not recreated during application deployments, preserving database persistence.
 - SHA-based image tags provide traceability and make rollback possible.
-- Cron polling is a pragmatic alternative to event-driven deployment in the current AWS account environment.
+- Rollback restores the previous application image but does not reverse migrations, so migrations must stay backward-compatible (additive) unless a deliberate expand/contract change is planned.
+- The EC2 instance is started and stopped manually to control cost; the workflow fails if the instance is not running.

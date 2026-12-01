@@ -6,7 +6,7 @@ LogShift is a lightweight, containerized log aggregation platform designed to co
 
 The application uses Django REST Framework for ingestion and retrieval, PostgreSQL for persistent storage, and a browser-based dashboard for log exploration.
 
-The current implementation runs locally using Docker Compose.
+The application runs in Docker Compose, both locally for development and on a single AWS EC2 instance in production. Releases are deployed by GitHub Actions over SSH; see the CI/CD Pipeline section of the README.
 
 ## 2. High-Level Architecture
 
@@ -254,11 +254,12 @@ The project is being developed in phases.
 | Phase 1 | Local Docker Compose deployment |
 | Phase 2 | Manual AWS deployment using EC2 and ECR |
 | Phase 3 | Terraform infrastructure and GitHub Actions CI/CD |
-| Phase 4 | Migration to Google Cloud Platform |
-| Phase 5 | Optional Kubernetes deployment |
+| Phase 4 | Dashboard redesign, event inspection and service health monitoring |
+| Phase 5 | Migration to Google Cloud Platform |
+| Phase 6 | Optional Kubernetes deployment |
 
-These are planned changes, not components of the current local deployment.
+Phases 1 to 4 are complete. Phases 5 and 6 are planned.
 
 ---
 
-**Document status:** Phase 1 — Local architecture implemented.
+**Document status:** Updated December 2026. Sections 2 to 8 describe the core log pipeline. Service health, infrastructure metrics and audited log deletion are covered in the README and code.
