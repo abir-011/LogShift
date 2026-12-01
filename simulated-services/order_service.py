@@ -1,12 +1,13 @@
+
 import os
 import json
 import uuid
 import random
+import time
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from heartbeat import send_heartbeat
-import time
 
 LOGSHIFT_URL = os.getenv(
     "LOGSHIFT_URL",
@@ -19,6 +20,7 @@ if not LOGSHIFT_API_KEY:
     raise RuntimeError(
         "LOGSHIFT_INGEST_API_KEY environment variable is not set."
     )
+
 
 def generate_log(level, event_type, message, exception=None):
     return {
@@ -36,7 +38,7 @@ def generate_log(level, event_type, message, exception=None):
         "log_source": {"provider": "simulated"},
         "performance": {
             "duration_ms": random.randint(100, 5000),
-            "status_code": 200 if level != "ERROR" else 500,
+            "status_code": 500 if level == "ERROR" else 200,
             "outcome": "failure" if level == "ERROR" else "success"
         },
         "correlation": {
@@ -78,8 +80,60 @@ def send_log(log):
         print(f"[CONNECTION ERROR] {error}")
 
 
-def run_order_service():
+def generate_random_event():
     events = [
+        (
+            "INFO",
+            "order_created",
+            "New order created successfully",
+            None
+        ),
+        (
+            "WARNING",
+            "processing_delay",
+            "Order processing is taking longer than expected",
+            None
+        ),
+        (
+            "ERROR",
+            "order_processing_failure",
+            "Failed to process customer order",
+            {
+                "type": "OrderProcessingError",
+                "message": "Inventory service unavailable"
+            }
+        ),
+        (
+            "INFO",
+            "order_completed",
+            "Customer order completed successfully",
+            None
+        ),
+        (
+            "WARNING",
+            "inventory_low",
+            "Product inventory is running low",
+            None
+        ),
+        (
+            "ERROR",
+            "shipping_failure",
+            "Unable to schedule order shipment",
+            {
+                "type": "ShippingError",
+                "message": "Shipping provider unavailable"
+            }
+        )
+    ]
+
+    level, event_type, message, exception = random.choice(events)
+
+    return generate_log(level, event_type, message, exception)
+
+
+def run_order_service():
+    # Generate the initial three events when the service starts.
+    initial_events = [
         generate_log(
             "INFO",
             "order_created",
@@ -101,17 +155,35 @@ def run_order_service():
         )
     ]
 
-    for event in events:
+    for event in initial_events:
         send_log(event)
+
+    last_heartbeat = 0
+    next_log_time = time.monotonic() + random.randint(15, 25)
+
     try:
         while True:
-            send_heartbeat(
-                service_name="order-service",
-                environment="development",
-                service_version="1.0.0",
-            )
+            now = time.monotonic()
 
-            time.sleep(30)
+            # Send heartbeat every 30 seconds.
+            if now - last_heartbeat >= 30:
+                send_heartbeat(
+                    service_name="order-service",
+                    environment="development",
+                    service_version="1.0.0",
+                )
+                last_heartbeat = time.monotonic()
+
+            # Generate 1–2 new log events at each interval.
+            if now >= next_log_time:
+                for _ in range(random.randint(1, 2)):
+                    send_log(generate_random_event())
+
+                next_log_time = (
+                    time.monotonic() + random.randint(15, 25)
+                )
+
+            time.sleep(1)
 
     except KeyboardInterrupt:
         print("[SERVICE] order-service stopped.")

@@ -1,12 +1,13 @@
+
 import os
 import json
 import uuid
 import random
+import time
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from heartbeat import send_heartbeat
-import time
 
 LOGSHIFT_URL = os.getenv(
     "LOGSHIFT_URL",
@@ -19,6 +20,7 @@ if not LOGSHIFT_API_KEY:
     raise RuntimeError(
         "LOGSHIFT_INGEST_API_KEY environment variable is not set."
     )
+
 
 def generate_log(level, event_type, message, performance, exception=None):
     return {
@@ -78,8 +80,85 @@ def send_log(log):
         print(f"[CONNECTION ERROR] {error}")
 
 
-def run_payment_service():
+def generate_random_event():
     events = [
+        (
+            "INFO",
+            "payment_success",
+            "Payment processed successfully",
+            {
+                "duration_ms": random.randint(100, 500),
+                "status_code": 200,
+                "outcome": "success"
+            },
+            None
+        ),
+        (
+            "ERROR",
+            "dependency_failure",
+            "Payment gateway timeout",
+            {
+                "duration_ms": random.randint(5000, 6000),
+                "status_code": 504,
+                "outcome": "failure"
+            },
+            {
+                "type": "GatewayTimeout",
+                "message": "Payment provider did not respond within 5 seconds"
+            }
+        ),
+        (
+            "WARNING",
+            "slow_operation",
+            "Payment processing is slower than expected",
+            {
+                "duration_ms": random.randint(2000, 4000),
+                "status_code": 200,
+                "outcome": "success"
+            },
+            None
+        ),
+        (
+            "WARNING",
+            "payment_retry",
+            "Payment request required a retry",
+            {
+                "duration_ms": random.randint(1000, 3000),
+                "status_code": 200,
+                "outcome": "success"
+            },
+            None
+        ),
+        (
+            "ERROR",
+            "payment_declined",
+            "Payment was declined by the payment provider",
+            {
+                "duration_ms": random.randint(200, 1000),
+                "status_code": 402,
+                "outcome": "failure"
+            },
+            {
+                "type": "PaymentDeclined",
+                "message": "Payment provider declined the transaction"
+            }
+        )
+    ]
+
+    level, event_type, message, performance, exception = random.choice(events)
+
+    return generate_log(
+        level,
+        event_type,
+        message,
+        performance,
+        exception
+    )
+
+
+def run_payment_service():
+    # Generate the initial three events when the service starts.
+    initial_events = [
         generate_log(
             "INFO",
             "payment_success",
@@ -116,20 +195,39 @@ def run_payment_service():
         )
     ]
 
-    for event in events:
+    for event in initial_events:
         send_log(event)
+
+    last_heartbeat = 0
+    next_log_time = time.monotonic() + random.randint(20, 30)
+
     try:
         while True:
-            send_heartbeat(
-                service_name="payment-service",
-                environment="development",
-                service_version="1.0.0",
-            )
+            now = time.monotonic()
 
-            time.sleep(30)
+            # Send heartbeat every 30 seconds.
+            if now - last_heartbeat >= 30:
+                send_heartbeat(
+                    service_name="payment-service",
+                    environment="development",
+                    service_version="1.0.0",
+                )
+                last_heartbeat = time.monotonic()
+
+            # Generate 1–2 new log events at each interval.
+            if now >= next_log_time:
+                for _ in range(random.randint(1, 2)):
+                    send_log(generate_random_event())
+
+                next_log_time = (
+                    time.monotonic() + random.randint(20, 30)
+                )
+
+            time.sleep(1)
 
     except KeyboardInterrupt:
         print("[SERVICE] payment-service stopped.")
+
 
 if __name__ == "__main__":
     print("Starting payment-service simulation...")

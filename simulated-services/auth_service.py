@@ -2,11 +2,11 @@ import os
 import json
 import uuid
 import random
+import time
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from heartbeat import send_heartbeat
-import time
 
 LOGSHIFT_URL = os.getenv(
     "LOGSHIFT_URL",
@@ -19,6 +19,7 @@ if not LOGSHIFT_API_KEY:
     raise RuntimeError(
         "LOGSHIFT_INGEST_API_KEY environment variable is not set."
     )
+
 
 def generate_log(level, event_type, message, exception=None):
     return {
@@ -77,18 +78,56 @@ def send_log(log):
     except OSError as error:
         print(f"[CONNECTION ERROR] {error}")
 
-def run_auth_service():
+
+def generate_random_event():
     events = [
-        generate_log(
+        (
             "INFO",
             "login_success",
-            "User authenticated successfully"
+            "User authenticated successfully",
+            None
         ),
-        generate_log(
+        (
             "WARNING",
             "login_failure",
-            "Invalid password entered"
+            "Invalid password entered",
+            None
         ),
+        (
+            "ERROR",
+            "suspicious_activity",
+            "Multiple failed authentication attempts detected",
+            {
+                "type": "AuthenticationFailure",
+                "message": "Repeated authentication failures detected"
+            }
+        ),
+        (
+            "INFO",
+            "session_created",
+            "User session created successfully",
+            None
+        ),
+        (
+            "WARNING",
+            "session_expiry",
+            "User session is about to expire",
+            None
+        )
+    ]
+
+    level, event_type, message, exception = random.choice(events)
+
+    return generate_log(level, event_type, message, exception)
+
+
+def run_auth_service():
+    # Generate the initial three events when the service starts.
+    initial_events = [
+        generate_log("INFO", "login_success",
+                     "User authenticated successfully"),
+        generate_log("WARNING", "login_failure",
+                     "Invalid password entered"),
         generate_log(
             "ERROR",
             "suspicious_activity",
@@ -100,17 +139,35 @@ def run_auth_service():
         )
     ]
 
-    for event in events:
+    for event in initial_events:
         send_log(event)
+
+    last_heartbeat = 0
+    next_log_time = time.monotonic() + random.randint(10, 20)
+
     try:
         while True:
-            send_heartbeat(
-                service_name="auth-service",
-                environment="development",
-                service_version="1.0.0",
-            )
+            now = time.monotonic()
 
-            time.sleep(30)
+            # Send heartbeat every 30 seconds.
+            if now - last_heartbeat >= 30:
+                send_heartbeat(
+                    service_name="auth-service",
+                    environment="development",
+                    service_version="1.0.0",
+                )
+                last_heartbeat = time.monotonic()
+
+            # Generate 1–2 new log events at each interval.
+            if now >= next_log_time:
+                for _ in range(random.randint(1, 2)):
+                    send_log(generate_random_event())
+
+                next_log_time = (
+                    time.monotonic() + random.randint(10, 20)
+                )
+
+            time.sleep(1)
 
     except KeyboardInterrupt:
         print("[SERVICE] auth-service stopped.")
