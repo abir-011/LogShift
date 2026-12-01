@@ -33,6 +33,26 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Checks alert rules every minute. Same image and tag as web; deploy.sh
+  # updates both together.
+  alerts:
+    image: 522979904445.dkr.ecr.ap-southeast-2.amazonaws.com/logshift:${IMAGE_TAG:?IMAGE_TAG must be explicitly set}
+    container_name: logshift-alerts
+    command: ["python", "manage.py", "run_alert_worker"]
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "manage.py", "alert_worker_health"]
+      interval: 60s
+      timeout: 20s
+      start_period: 90s
+      retries: 2
+    stop_grace_period: 30s
+    restart: unless-stopped
+
   db:
     image: postgres:16
     container_name: logshift-db

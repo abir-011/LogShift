@@ -17,6 +17,7 @@ The project demonstrates practical DevOps concepts, including Docker containeriz
 - Paginated log retrieval.
 - Individual event lookup using event IDs.
 - Dashboard displaying log statistics and recent events.
+- Alerting: rules for error rate, missing heartbeats and disk usage, checked every minute by a worker container.
 - Database health monitoring.
 - Simulated payment, authentication, and order services.
 - Automated tests using Django REST Framework.
@@ -446,6 +447,33 @@ python simulated-services/order_service.py
 ```
 
 These scripts send generated events to the local LogShift ingestion API.
+
+## Alerting
+
+LogShift checks alert rules on its own and opens an alert when one is breached. The design is in [docs/resolve-plan.md](docs/resolve-plan.md).
+
+| Rule type | Fires when | Default rules |
+|---|---|---|
+| Error rate | ERROR and CRITICAL events reach a share of all events for a service, over a window, with a minimum event count | High error rate (20% over 5 min, at least 10 events), Elevated error rate (10% over 15 min, at least 20 events) |
+| Missing heartbeat | A service has sent no heartbeat for a number of seconds | Service down (120 s) |
+| Disk usage | The latest disk reading reaches a percentage | Disk filling (85%), Disk almost full (95%) |
+
+- One open alert per rule and service (or disk); the database enforces this.
+- An alert resolves itself after two clean checks. It can also be acknowledged or resolved by hand, and every change is kept on its timeline.
+- Disk rules ignore readings older than 15 minutes, so stale data neither fires nor resolves an alert.
+- Rules and alerts are managed in Django admin under **Alerts** until the Resolve page is built.
+
+### The alert worker
+
+The `alerts` container runs the same image as `web` with a different command and checks every rule every 60 seconds (`LOGSHIFT_ALERT_INTERVAL_SECONDS` changes this). Each check holds a PostgreSQL advisory lock, so two workers never check at the same time, and records its result in the alert worker status. The container's health check fails if no check has succeeded for three intervals.
+
+```bash
+docker compose logs -f alerts                              # what the worker is doing
+docker compose exec web python manage.py evaluate_alerts   # run one check by hand
+docker compose exec web python manage.py alert_worker_health
+```
+
+`deploy.sh` moves the worker to the new image together with `web`, and back again on rollback.
 
 ## Automated Testing
 

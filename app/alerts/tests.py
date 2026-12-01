@@ -416,3 +416,110 @@ class RuleValidationTests(TestCase):
 
     def test_heartbeat_threshold_can_exceed_100_seconds(self):
         AlertRule(name="x", kind=AlertRule.KIND_HEARTBEAT_MISSING, threshold=300).full_clean()
+
+
+class WorkerTests(AlertTestCase):
+    def test_run_check_records_a_successful_run(self):
+        from .models import AlertWorkerStatus
+        from .worker import run_check
+
+        self.rule()
+        self.logs(10, level="ERROR", now=datetime.now(dt_timezone.utc))
+
+        result = run_check(interval_seconds=60)
+
+        self.assertEqual(len(result.fired), 1)
+        status = AlertWorkerStatus.get()
+        self.assertIsNotNone(status.last_success_at)
+        self.assertIsNotNone(status.last_duration_ms)
+        self.assertEqual(status.last_error, "")
+        self.assertTrue(status.is_healthy())
+
+    def test_run_check_records_errors_and_reraises(self):
+        from unittest.mock import patch
+
+        from .models import AlertWorkerStatus
+        from .worker import run_check
+
+        with patch("alerts.worker.evaluate_all", side_effect=RuntimeError("db gone")):
+            with self.assertRaises(RuntimeError):
+                run_check()
+
+        status = AlertWorkerStatus.get()
+        self.assertIn("db gone", status.last_error)
+        self.assertIsNotNone(status.last_error_at)
+        self.assertFalse(status.is_healthy())
+
+    def test_run_check_skips_when_another_check_holds_the_lock(self):
+        from contextlib import contextmanager
+        from unittest.mock import patch
+
+        from .worker import run_check
+
+        @contextmanager
+        def lock_held_elsewhere():
+            yield False
+
+        with patch("alerts.worker.advisory_lock", lock_held_elsewhere), \
+                patch("alerts.worker.evaluate_all") as evaluate:
+            self.assertIsNone(run_check())
+
+        evaluate.assert_not_called()
+
+    def test_advisory_lock_is_released(self):
+        from django.db import connection
+
+        from .worker import ADVISORY_LOCK_KEY, advisory_lock
+
+        with advisory_lock() as acquired:
+            self.assertTrue(acquired)
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' "
+                "AND objid = %s AND pid = pg_backend_pid()",
+                [ADVISORY_LOCK_KEY],
+            )
+            self.assertEqual(cursor.fetchone()[0], 0)
+
+    def test_health_depends_on_the_last_success(self):
+        from .models import AlertWorkerStatus
+
+        status = AlertWorkerStatus.get()
+        self.assertFalse(status.is_healthy(NOW))
+
+        status.interval_seconds = 60
+        status.last_success_at = NOW - timedelta(seconds=170)
+        self.assertTrue(status.is_healthy(NOW))
+
+        status.last_success_at = NOW - timedelta(seconds=190)
+        self.assertFalse(status.is_healthy(NOW))
+
+    def test_health_command_fails_until_a_check_succeeds(self):
+        from django.core.management.base import CommandError
+
+        with self.assertRaises(CommandError):
+            call_command("alert_worker_health", stdout=StringIO())
+
+        call_command("evaluate_alerts", stdout=StringIO())
+
+        out = StringIO()
+        call_command("alert_worker_health", stdout=out)
+        self.assertIn("OK", out.getvalue())
+
+    def test_worker_command_runs_and_stops(self):
+        from .models import AlertWorkerStatus
+
+        from unittest.mock import patch
+
+        out = StringIO()
+        # The worker refreshes DB connections between checks; inside a test
+        # that would close the test's own connection.
+        with patch("alerts.management.commands.run_alert_worker.close_old_connections"):
+            call_command("run_alert_worker", "--interval", "10", "--max-runs", "1", stdout=out)
+
+        self.assertIn("Alert worker started", out.getvalue())
+        self.assertIn("Alert worker stopped", out.getvalue())
+        status = AlertWorkerStatus.get()
+        self.assertEqual(status.interval_seconds, 10)
+        self.assertIsNotNone(status.last_success_at)

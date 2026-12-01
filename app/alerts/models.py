@@ -199,3 +199,38 @@ class AlertEvent(models.Model):
     def __str__(self):
         who = self.actor_username or "LogShift"
         return f"{self.get_kind_display()} by {who} at {self.at:%Y-%m-%d %H:%M}"
+
+
+class AlertWorkerStatus(models.Model):
+    """
+    A single row describing the alert checker itself, so a stopped or failing
+    checker is visible on the Resolve page instead of failing silently.
+    """
+
+    last_started_at = models.DateTimeField(null=True, blank=True)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+    last_duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    last_error = models.TextField(blank=True)
+    last_error_at = models.DateTimeField(null=True, blank=True)
+    interval_seconds = models.PositiveIntegerField(default=60)
+
+    class Meta:
+        db_table = "alert_worker_status"
+        verbose_name = "Alert worker status"
+        verbose_name_plural = "Alert worker status"
+
+    def __str__(self):
+        return f"Alert worker (last success {self.last_success_at or 'never'})"
+
+    @classmethod
+    def get(cls):
+        status, _ = cls.objects.get_or_create(pk=1)
+        return status
+
+    def is_healthy(self, now=None, missed_checks=3):
+        """Healthy if a check succeeded within the last few intervals."""
+        if self.last_success_at is None:
+            return False
+        now = now or timezone.now()
+        age = (now - self.last_success_at).total_seconds()
+        return age <= self.interval_seconds * missed_checks

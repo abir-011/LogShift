@@ -70,6 +70,7 @@ rollback() {
     for attempt in {1..12}; do
         if curl -fsS "$HEALTH_URL" >/dev/null; then
             echo "Rollback successful: $CURRENT_TAG"
+            ensure_alerts_worker "$CURRENT_TAG"
             return 0
         fi
 
@@ -98,9 +99,28 @@ ensure_caddy() {
         echo "WARNING: Caddy did not reload its configuration."
 }
 
+# Run the alert worker on the same image as web. Images built before the
+# alerts app existed have no worker command, so skip those instead of
+# starting a container that would restart forever (matters on rollback).
+ensure_alerts_worker() {
+    local tag="$1"
+    local image="$ECR_REGISTRY/$ECR_REPOSITORY:$tag"
+
+    if ! docker run --rm --entrypoint python "$image" -c "import alerts" >/dev/null 2>&1; then
+        echo "Image $tag has no alert worker; stopping any running worker."
+        IMAGE_TAG="$tag" docker compose -f "$COMPOSE_FILE" rm -sf alerts >/dev/null 2>&1 || true
+        return 0
+    fi
+
+    if ! IMAGE_TAG="$tag" docker compose         -f "$COMPOSE_FILE" up -d --no-deps alerts; then
+        echo "WARNING: Could not start the alert worker. Alerts are not being checked."
+    fi
+}
+
 if [[ "$LATEST_TAG" == "$CURRENT_TAG" ]]; then
     echo "Already running the latest image."
     ensure_caddy "$CURRENT_TAG"
+    ensure_alerts_worker "$CURRENT_TAG"
     exit 0
 fi
 
@@ -140,6 +160,7 @@ for attempt in {1..12}; do
     if curl -fsS "$HEALTH_URL" >/dev/null; then
         echo "Deployment successful: $LATEST_TAG"
         ensure_caddy "$LATEST_TAG"
+        ensure_alerts_worker "$LATEST_TAG"
         exit 0
     fi
 

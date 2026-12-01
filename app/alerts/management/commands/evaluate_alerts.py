@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from alerts.engine import evaluate_all
+from alerts.worker import run_check
 from alerts.models import Alert
 
 
@@ -8,7 +8,11 @@ class Command(BaseCommand):
     help = "Check every enabled alert rule once and open or resolve alerts."
 
     def handle(self, *args, **options):
-        result = evaluate_all()
+        result = run_check()
+
+        if result is None:
+            self.stdout.write("Another alert check is running; try again shortly.")
+            return
 
         for alert in result.fired:
             self.stdout.write(f"FIRED     {alert.title}: {alert.summary}")

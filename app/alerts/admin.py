@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Alert, AlertEvent, AlertRule
+from .models import Alert, AlertEvent, AlertRule, AlertWorkerStatus
 
 
 @admin.register(AlertRule)
@@ -50,4 +50,16 @@ class AlertAdmin(admin.ModelAdmin):
     readonly_fields = [f.name for f in Alert._meta.fields]
 
     def has_add_permission(self, request):
+        return False
+
+
+@admin.register(AlertWorkerStatus)
+class AlertWorkerStatusAdmin(admin.ModelAdmin):
+    list_display = ("last_success_at", "last_duration_ms", "interval_seconds", "last_error_at")
+    readonly_fields = [f.name for f in AlertWorkerStatus._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False
