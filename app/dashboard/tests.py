@@ -105,6 +105,28 @@ class AppearancePreferenceTests(TestCase):
         self.assertContains(response, 'data-theme-pref="system"')
         self.assertContains(response, 'data-theme="dark"')
 
+    def test_pages_load_shared_time_helpers(self):
+        self.client.force_login(self.user)
+
+        for url in ["/", "/infrastructure/"]:
+            with self.subTest(url=url):
+                self.assertContains(self.client.get(url), "dashboard/time.js")
+
+    def test_log_explorer_puts_time_first_and_event_id_last(self):
+        self.client.force_login(self.user)
+
+        html = self.client.get("/").content.decode()
+        headers = [h for h in ["<th>Time", "<th>Level</th>", "<th>Service</th>",
+                               "<th>Message</th>", "<th>Event ID</th>"]]
+
+        positions = [html.index(h) for h in headers]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_infrastructure_page_has_stale_banner(self):
+        self.client.force_login(self.user)
+
+        self.assertContains(self.client.get("/infrastructure/"), 'id="stale-banner"')
+
     def test_login_page_follows_system_theme(self):
         response = self.client.get("/login/")
 

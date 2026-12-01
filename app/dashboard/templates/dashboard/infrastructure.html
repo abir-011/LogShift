@@ -1329,6 +1329,50 @@
             background: var(--red);
         }
 
+        .stale-banner {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            margin-bottom: 14px;
+            padding: 12px 14px;
+            border: 1px solid var(--warning-panel-border);
+            border-radius: var(--radius);
+            background: var(--warning-panel-bg);
+            color: var(--warning-panel-text);
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        .stale-banner[hidden] {
+            display: none;
+        }
+
+        .stale-banner strong {
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .stale-banner-icon {
+            font-size: 16px;
+            line-height: 1.2;
+        }
+
+        /* Old readings stay visible but clearly not live. */
+        .infrastructure-section.is-stale .stat-value,
+        .infrastructure-section.is-stale .infrastructure-chart-panel canvas {
+            opacity: 0.45;
+        }
+
+        .infrastructure-section.is-stale .disk-usage-fill {
+            background: var(--muted);
+            opacity: 0.6;
+        }
+
+        .infrastructure-status.stale,
+        .section-subtitle.stale {
+            color: var(--warning-panel-text);
+        }
+
         .disk-threshold-note {
             margin-top: 12px;
             color: var(--muted);
@@ -1482,6 +1526,14 @@
                 </span>
             </div>
 
+            <div class="stale-banner" id="stale-banner" role="status" hidden>
+                <span class="stale-banner-icon" aria-hidden="true">⚠</span>
+                <div>
+                    <strong id="stale-banner-title">Disk metrics are stale</strong>
+                    <span id="stale-banner-text"></span>
+                </div>
+            </div>
+
             <div class="infrastructure-grid">
 
                 <div class="stat-card" id="disk-usage-card">
@@ -1576,6 +1628,9 @@
 <script>
     let diskUsageChart = null;
 
+    // Readings older than this are shown as stale, not as the current state.
+    const STALE_AFTER_MINUTES = 15;
+
     function formatDiskBytes(bytes) {
         const gb = bytes / (1024 ** 3);
         return `${gb.toFixed(2)} GB`;
@@ -1619,9 +1674,27 @@
                 formatDiskBytes(latest.disk_available_bytes);
 
             const collectedAt = new Date(latest.collected_at);
+            const ageMs = Date.now() - collectedAt.getTime();
+            const isStale = ageMs > STALE_AFTER_MINUTES * 60 * 1000;
 
-            document.getElementById("infrastructure-updated").textContent =
-                `Last collected: ${collectedAt.toLocaleString()}`;
+            const updated = document.getElementById("infrastructure-updated");
+            updated.textContent = isStale
+                ? `No data for ${LogShiftTime.duration(ageMs)} · last reading ${LogShiftTime.preciseWithZone(collectedAt, { ms: false })}`
+                : `Last collected ${LogShiftTime.relative(collectedAt)}`;
+            updated.title = LogShiftTime.preciseWithZone(collectedAt, { ms: false });
+            updated.classList.toggle("stale", isStale);
+
+            document.querySelector(".infrastructure-section")
+                .classList.toggle("is-stale", isStale);
+
+            const banner = document.getElementById("stale-banner");
+            banner.hidden = !isStale;
+            if (isStale) {
+                document.getElementById("stale-banner-text").textContent =
+                    `The last reading is ${LogShiftTime.duration(ageMs)} old, so the values below ` +
+                    `show the disk as it was then, not now. Check that the disk collector ` +
+                    `(scripts/collect-disk-metrics.py) is running on the host.`;
+            }
 
             let statusText = "Healthy";
             let statusClass = "";
@@ -1635,6 +1708,12 @@
             } else if (percentage >= 70) {
                 statusText = "Disk usage warning";
                 statusClass = "warning";
+            }
+
+            if (isStale) {
+                // Keep the old verdict for context, but never as a live alarm.
+                statusText = `Stale · last reading: ${statusText.toLowerCase()}`;
+                statusClass = "stale";
             }
 
             document.getElementById("disk-usage-status").textContent =

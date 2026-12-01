@@ -294,20 +294,49 @@ class ServiceListView(APIView):
     authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
 
+    # Per-service activity shown on the Service Health cards.
+    RECENT_WINDOW = timedelta(minutes=15)
+
     def get(self, request):
         services = Service.objects.all()
+        now = timezone.now()
 
-        service_data = [
-            {
+        recent = {
+            (row["service_name"], row["environment"]): row
+            for row in (
+                LogEvent.objects
+                .filter(timestamp__gte=now - self.RECENT_WINDOW, timestamp__lte=now)
+                .values("service_name", "environment")
+                .annotate(
+                    total=Count("id"),
+                    errors=Count("id", filter=Q(level__in=["ERROR", "CRITICAL"])),
+                )
+            )
+        }
+
+        service_data = []
+
+        for service in services:
+            activity = recent.get(
+                (service.service_name, service.environment),
+                {"total": 0, "errors": 0},
+            )
+
+            service_data.append({
                 "service_name": service.service_name,
                 "environment": service.environment,
                 "service_version": service.service_version,
                 "status": service.status,
                 "last_heartbeat": service.last_heartbeat,
                 "last_activity": service.last_activity,
-            }
-            for service in services
-        ]
+                "recent_window_minutes": int(self.RECENT_WINDOW.total_seconds() // 60),
+                "recent_events": activity["total"],
+                "recent_errors": activity["errors"],
+                "recent_error_rate": (
+                    round(activity["errors"] / activity["total"] * 100, 1)
+                    if activity["total"] else None
+                ),
+            })
 
         environments = list(
             LogEvent.objects

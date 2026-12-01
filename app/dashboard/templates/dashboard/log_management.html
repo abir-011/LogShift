@@ -1063,7 +1063,7 @@
         }
 
         function formatTimestamp(value) {
-            return value ? new Date(value).toLocaleString() : "No logs retained";
+            return value ? LogShiftTime.preciseWithZone(value, { ms: false }) : "No logs retained";
         }
 
         function csrfToken() {
@@ -1243,7 +1243,7 @@
                 }
 
                 historyList.innerHTML = data.results.map(audit => {
-                    const performedAt = new Date(audit.performed_at).toLocaleString();
+                    const performedAt = LogShiftTime.preciseWithZone(audit.performed_at, { ms: false });
 
                     const criteria = Object.entries(audit.filters)
                         .map(([key, value]) => `${escapeHtml(key)}: ${escapeHtml(value)}`)

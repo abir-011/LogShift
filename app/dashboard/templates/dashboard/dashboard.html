@@ -612,6 +612,17 @@
             font-size: 11px;
         }
 
+        .service-health-details [data-role="recent"] {
+            margin-top: 4px;
+            padding-top: 8px;
+            border-top: 1px solid var(--border);
+            color: var(--muted-strong);
+        }
+
+        .service-health-details [data-role="recent"].has-errors {
+            color: var(--red);
+        }
+
         .service-health-empty {
             color: var(--muted);
             font-size: 13px;
@@ -925,11 +936,19 @@
         }
 
         .event-id {
-            color: var(--blue);
+            overflow: hidden;
+            color: var(--muted);
             font-family: var(--technical-font);
-            font-size: 12px;
-            font-weight: 600;
+            font-size: 11px;
+            text-overflow: ellipsis;
             white-space: nowrap;
+        }
+
+        .th-zone {
+            color: var(--muted);
+            font-weight: 500;
+            letter-spacing: 0;
+            text-transform: none;
         }
 
         .log-service {
@@ -996,7 +1015,7 @@
         }
 
         .timestamp {
-            color: var(--muted);
+            color: var(--muted-strong);
             white-space: nowrap;
             font-family: var(--technical-font);
             font-size: 11px;
@@ -1788,19 +1807,19 @@
                 <div class="table-wrapper">
                     <table>
                         <colgroup>
-                            <col style="width: 17%">
-                            <col style="width: 16%">
-                            <col style="width: 13%">
-                            <col style="width: 36%">
-                            <col style="width: 18%">
+                            <col style="width: 19%">
+                            <col style="width: 10%">
+                            <col style="width: 15%">
+                            <col style="width: 42%">
+                            <col style="width: 14%">
                         </colgroup>
                         <thead>
                             <tr>
-                                <th>Event ID</th>
-                                <th>Service</th>
+                                <th>Time <span class="th-zone" id="log-time-zone"></span></th>
                                 <th>Level</th>
+                                <th>Service</th>
                                 <th>Message</th>
-                                <th>Timestamp</th>
+                                <th>Event ID</th>
                             </tr>
                         </thead>
 
@@ -2172,9 +2191,6 @@
             summary.textContent = summaryText;
         }
 
-        const formatTimestamp = value =>
-            value ? new Date(value).toLocaleString() : "Not recorded";
-
         // Check whether the existing cards match the incoming services.
         const existingCards = Array.from(
             grid.querySelectorAll(".service-health-card")
@@ -2215,7 +2231,7 @@
                 const details = document.createElement("div");
                 details.className = "service-health-details";
 
-                ["environment", "version", "heartbeat", "activity"].forEach(
+                ["meta", "heartbeat", "activity", "recent"].forEach(
                     field => {
                         const detail = document.createElement("div");
                         detail.dataset.role = field;
@@ -2240,19 +2256,47 @@
 
             const statusClass = `health-status ${service.status.toLowerCase()}`;
 
+            // Not healthy: say for how long (since the last heartbeat).
+            const heartbeatAge = service.last_heartbeat
+                ? Date.now() - new Date(service.last_heartbeat).getTime()
+                : null;
+            const statusText = service.status !== "Healthy" && heartbeatAge !== null
+                ? `${service.status} · ${LogShiftTime.duration(heartbeatAge)}`
+                : service.status;
+
             if (
                 status.className !== statusClass ||
-                status.textContent !== service.status
+                status.textContent !== statusText
             ) {
                 status.className = statusClass;
-                status.textContent = service.status;
+                status.textContent = statusText;
+            }
+
+            status.title = service.status !== "Healthy" && service.last_heartbeat
+                ? `No heartbeat since ${LogShiftTime.preciseWithZone(service.last_heartbeat, { ms: false })}`
+                : "";
+
+            const minutes = service.recent_window_minutes || 15;
+            let recentText = `No events in the last ${minutes} min`;
+            if (service.recent_events) {
+                recentText =
+                    `Last ${minutes} min: ${service.recent_events.toLocaleString()} events · ` +
+                    `${service.recent_error_rate.toFixed(1)}% errors`;
             }
 
             const values = {
-                environment: `Environment: ${service.environment}`,
-                version: `Version: ${service.service_version || "Not specified"}`,
-                heartbeat: `Last heartbeat: ${formatTimestamp(service.last_heartbeat)}`,
-                activity: `Last activity: ${formatTimestamp(service.last_activity)}`
+                meta: [
+                    service.environment,
+                    service.service_version ? `v${service.service_version}` : null
+                ].filter(Boolean).join(" · "),
+                heartbeat: `Heartbeat ${LogShiftTime.relative(service.last_heartbeat)}`,
+                activity: `Last log ${LogShiftTime.relative(service.last_activity)}`,
+                recent: recentText
+            };
+
+            const titles = {
+                heartbeat: LogShiftTime.preciseWithZone(service.last_heartbeat, { ms: false }),
+                activity: LogShiftTime.preciseWithZone(service.last_activity, { ms: false })
             };
 
             Object.entries(values).forEach(([field, value]) => {
@@ -2261,7 +2305,13 @@
                 if (element.textContent !== value) {
                     element.textContent = value;
                 }
+
+                element.title = titles[field] || "";
             });
+
+            card.querySelector('[data-role="recent"]').classList.toggle(
+                "has-errors", service.recent_errors > 0
+            );
         });
     }
 
@@ -2637,45 +2687,32 @@
                     }
                 });
 
-                const values = [
-                    log.event_id,
-                    log.service_name,
-                    log.level,
-                    log.message,
-                    new Date(log.timestamp).toLocaleString()
-                ];
+                const timeCell = document.createElement("td");
+                timeCell.className = "timestamp";
+                timeCell.textContent = LogShiftTime.precise(log.timestamp);
+                timeCell.title =
+                    `${LogShiftTime.preciseWithZone(log.timestamp)} · ${LogShiftTime.relative(log.timestamp)}`;
 
-                values.forEach((value, index) => {
-                    const cell = document.createElement("td");
+                const levelCell = document.createElement("td");
+                const badge = document.createElement("span");
+                badge.className = `level-badge ${log.level}`;
+                badge.textContent = log.level;
+                levelCell.appendChild(badge);
 
-                    cell.textContent = value ?? "";
+                const serviceCell = document.createElement("td");
+                serviceCell.className = "log-service";
+                serviceCell.textContent = log.service_name ?? "";
 
-                    if (index === 0) {
-                        cell.className = "event-id";
-                    }
+                const messageCell = document.createElement("td");
+                messageCell.className = "log-message";
+                messageCell.textContent = log.message ?? "";
+                messageCell.title = log.message ?? "";
 
-                    if (index === 1) {
-                        cell.className = "log-service";
-                    }
+                const idCell = document.createElement("td");
+                idCell.className = "event-id";
+                idCell.textContent = log.event_id ?? "";
 
-                    if (index === 2) {
-                        const badge = document.createElement("span");
-                        badge.className = `level-badge ${log.level}`;
-                        badge.textContent = log.level;
-                        cell.appendChild(badge);
-                    }
-
-                    if (index === 3) {
-                        cell.className = "log-message";
-                        cell.title = value ?? "";
-                    }
-
-                    if (index === 4) {
-                        cell.className = "timestamp";
-                    }
-
-                    row.appendChild(cell);
-                });
+                row.append(timeCell, levelCell, serviceCell, messageCell, idCell);
 
                 if (log.event_id === selectedEventId) {
                     row.classList.add("selected-log-row");
@@ -2836,7 +2873,9 @@
         appendDetailField(
             content,
             "Timestamp",
-            log.timestamp ? new Date(log.timestamp).toLocaleString() : ""
+            log.timestamp
+                ? `${LogShiftTime.preciseWithZone(log.timestamp)} (${LogShiftTime.relative(log.timestamp)})`
+                : ""
         );
         appendDetailField(content, "Severity", log.level, {
             severity: true,
@@ -3004,6 +3043,9 @@
 
         loadStats();
     });
+
+    document.getElementById("log-time-zone").textContent =
+        `(${LogShiftTime.tzLabel()})`;
 
     initializeDashboard();
 </script>

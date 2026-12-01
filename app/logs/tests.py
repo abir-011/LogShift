@@ -1173,3 +1173,62 @@ class LogVolumeSeriesTests(APITestCase):
         )
 
         self.assertEqual(sum(item["count"] for item in series), 1)
+
+
+class ServiceRecentActivityTests(APITestCase):
+    """Per-service activity on /api/v1/services/ for the health cards."""
+
+    def setUp(self):
+        self.client.force_login(
+            get_user_model().objects.create_user(
+                username="svc-viewer", password="test-password"
+            )
+        )
+        now = datetime.now(timezone.utc)
+        Service.objects.create(
+            service_name="payment-service",
+            environment="production",
+            last_heartbeat=now,
+        )
+        Service.objects.create(
+            service_name="auth-service",
+            environment="production",
+            last_heartbeat=now - timedelta(minutes=30),
+        )
+
+        def log(n, level, minutes_ago, environment="production"):
+            LogEvent.objects.create(
+                event_id=f"evt-svc-{n}",
+                timestamp=now - timedelta(minutes=minutes_ago),
+                service_name="payment-service",
+                environment=environment,
+                level=level,
+                message="svc",
+            )
+
+        log(1, "INFO", 2)
+        log(2, "INFO", 5)
+        log(3, "ERROR", 5)
+        log(4, "CRITICAL", 10)
+        log(5, "ERROR", 40)  # outside the 15-minute window
+        log(6, "ERROR", 2, environment="staging")  # other environment
+
+    def services(self):
+        response = self.client.get("/api/v1/services/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return {s["service_name"]: s for s in response.data["services"]}
+
+    def test_recent_events_and_error_rate_per_service(self):
+        payment = self.services()["payment-service"]
+
+        self.assertEqual(payment["recent_window_minutes"], 15)
+        self.assertEqual(payment["recent_events"], 4)
+        self.assertEqual(payment["recent_errors"], 2)
+        self.assertEqual(payment["recent_error_rate"], 50.0)
+
+    def test_quiet_service_has_no_error_rate(self):
+        auth = self.services()["auth-service"]
+
+        self.assertEqual(auth["status"], "Down")
+        self.assertEqual(auth["recent_events"], 0)
+        self.assertIsNone(auth["recent_error_rate"])
