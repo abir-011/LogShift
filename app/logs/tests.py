@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 from rest_framework import status
 
 from .kpis import SPARKLINE_POINTS, compute_kpis
+from .volume import volume_series
 from .models import LogEvent, Service
 from .models import LogDeletionAudit
 from .admin_views import create_preview_token
@@ -1110,3 +1111,65 @@ class GoldenSignalKpiTests(APITestCase):
             set(response.data["kpis"]),
             {"error_rate", "traffic", "latency_p95", "services"},
         )
+
+
+class LogVolumeSeriesTests(APITestCase):
+    """Clock-aligned buckets for the Log Volume chart."""
+
+    def setUp(self):
+        self.now = datetime(2026, 12, 1, 12, 7, 30, tzinfo=timezone.utc)
+
+    def log(self, at, level="INFO", service="payment-service"):
+        LogEvent.objects.create(
+            event_id=f"evt-vol-{LogEvent.objects.count()}",
+            timestamp=at,
+            service_name=service,
+            environment="production",
+            level=level,
+            message="volume test event",
+        )
+
+    def test_24h_uses_clock_aligned_15_minute_buckets(self):
+        series, minutes = volume_series(
+            self.now - timedelta(hours=24), self.now, "24h"
+        )
+
+        self.assertEqual(minutes, 15)
+        self.assertEqual(series[0]["bucket"], "2026-11-30T12:00:00+00:00")
+        self.assertEqual(series[-1]["bucket"], "2026-12-01T12:00:00+00:00")
+        self.assertEqual(len(series), 97)
+
+    def test_events_land_in_the_bucket_they_happened_in(self):
+        self.log(datetime(2026, 12, 1, 11, 44, 59, tzinfo=timezone.utc))
+        self.log(datetime(2026, 12, 1, 11, 45, 0, tzinfo=timezone.utc))
+        self.log(datetime(2026, 12, 1, 11, 59, 0, tzinfo=timezone.utc))
+
+        series, _ = volume_series(self.now - timedelta(hours=24), self.now, "24h")
+        counts = {item["bucket"]: item["count"] for item in series}
+
+        self.assertEqual(counts["2026-12-01T11:30:00+00:00"], 1)
+        self.assertEqual(counts["2026-12-01T11:45:00+00:00"], 2)
+        self.assertEqual(sum(counts.values()), 3)
+
+    def test_bucket_size_follows_the_range(self):
+        for time_range, window, minutes in [
+            ("1h", timedelta(hours=1), 1),
+            ("7d", timedelta(days=7), 120),
+        ]:
+            with self.subTest(time_range=time_range):
+                series, size = volume_series(self.now - window, self.now, time_range)
+                self.assertEqual(size, minutes)
+                self.assertGreater(len(series), 50)
+
+    def test_filters_apply_to_volume(self):
+        at = self.now - timedelta(minutes=3)
+        self.log(at, level="ERROR")
+        self.log(at, level="INFO")
+        self.log(at, level="ERROR", service="auth-service")
+
+        series, _ = volume_series(
+            self.now - timedelta(hours=1), self.now, "1h",
+            service="payment-service", level="ERROR",
+        )
+
+        self.assertEqual(sum(item["count"] for item in series), 1)

@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models import Count, Q
 from .models import LogEvent, Service
 from .kpis import compute_kpis
-from django.db.models.functions import TruncHour
+from .volume import volume_series
 from django.utils import timezone
 from datetime import timedelta
 from .serializers import (
@@ -241,32 +241,14 @@ class LogStatsView(APIView):
         if environment:
             logs = logs.filter(environment=environment)
 
-        logs_over_time = (
-            logs
-            .annotate(hour=TruncHour("timestamp"))
-            .values("hour")
-            .annotate(count=Count("id"))
-            .order_by("hour")
+        logs_over_time, bucket_minutes = volume_series(
+            start_time,
+            now,
+            time_range,
+            service=service or None,
+            environment=environment or None,
+            level=level or None,
         )
-
-        hourly_counts = {
-            item["hour"].replace(minute=0, second=0, microsecond=0): item["count"]
-            for item in logs_over_time
-        }
-
-        first_hour = start_time.replace(
-            minute=0, second=0, microsecond=0
-        )
-
-        logs_over_time = [
-            {
-                "hour": (first_hour + timedelta(hours=i)).isoformat(),
-                "count": hourly_counts.get(
-                    first_hour + timedelta(hours=i), 0
-                ),
-            }
-            for i in range(int(time_ranges[time_range].total_seconds() // 3600) + 1)
-        ]
 
         total_logs = logs.count()
 
@@ -295,6 +277,7 @@ class LogStatsView(APIView):
             "logs_by_level": list(logs_by_level),
             "logs_by_service": list(logs_by_service),
             "logs_over_time": logs_over_time,
+            "bucket_minutes": bucket_minutes,
             # Golden signals for the header cards. They ignore the level
             # filter on purpose; see logs/kpis.py.
             "kpis": compute_kpis(

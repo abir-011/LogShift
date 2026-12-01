@@ -530,6 +530,14 @@
 
         .stat-spark circle { fill: currentColor; }
 
+        .stat-spark .spark-base {
+            stroke: currentColor;
+            stroke-width: 1;
+            stroke-dasharray: 2 3;
+            opacity: 0.3;
+            vector-effect: non-scaling-stroke;
+        }
+
         .stat-card[data-kpi="services"][data-state="alert"] { --card-accent: var(--red); }
         .stat-card[data-kpi="services"][data-state="alert"] .stat-icon {
             background: color-mix(in srgb, var(--red) 14%, transparent);
@@ -1862,12 +1870,20 @@
         document.getElementById("chart-time-label").textContent =
             timeLabels[timeRange];
 
-        const volumeLabels = data.logs_over_time.map(item =>
-            new Date(item.hour).toLocaleTimeString("en-IN", {
-                hour: "2-digit",
-                minute: "2-digit"
-            })
-        );
+        // Buckets are clock-aligned; their size depends on the range
+        // (1 min for 1h, 15 min for 24h, 2 h for 7d).
+        const bucketMinutes = data.bucket_minutes || 60;
+        const showDay = bucketMinutes >= 120;
+        const formatBucketTime = date => date.toLocaleTimeString("en-IN", {
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+        const formatBucketLabel = date => showDay
+            ? `${date.toLocaleDateString("en-IN", { weekday: "short" })} ${formatBucketTime(date)}`
+            : formatBucketTime(date);
+
+        const volumeBuckets = data.logs_over_time.map(item => new Date(item.bucket));
+        const volumeLabels = volumeBuckets.map(formatBucketLabel);
 
         const volumeValues = data.logs_over_time.map(item => item.count);
         const chartFont = "SFMono-Regular, Consolas, Liberation Mono, monospace";
@@ -1888,22 +1904,21 @@
             volumeChart = new Chart(
                 document.getElementById("volume-chart"),
                 {
-                    type: "line",
+                    // Bars, not a smoothed line: a spike stays in the
+                    // bucket it happened in instead of spreading out.
+                    type: "bar",
                     data: {
                         labels: volumeLabels,
                         datasets: [{
                             label: "Logs",
                             data: volumeValues,
-                            borderColor: cssVar("--accent"),
-                            backgroundColor: cssVar("--chart-fill"),
-                            fill: true,
-                            tension: 0.35,
-                            borderWidth: 2,
-                            pointRadius: 0,
-                            pointHoverRadius: 4,
-                            pointHoverBackgroundColor: cssVar("--accent"),
-                            pointHoverBorderColor: cssVar("--surface"),
-                            pointHoverBorderWidth: 2
+                            backgroundColor: cssVar("--accent"),
+                            hoverBackgroundColor: cssVar("--accent-strong"),
+                            borderRadius: 2,
+                            borderSkipped: "bottom",
+                            categoryPercentage: 1,
+                            barPercentage: 0.82,
+                            minBarLength: 0
                         }]
                     },
                     options: {
@@ -1921,6 +1936,11 @@
                                 ...chartTooltip,
                                 displayColors: false,
                                 callbacks: {
+                                    title: items => {
+                                        const from = volumeChart.$buckets[items[0].dataIndex];
+                                        const to = new Date(from.getTime() + volumeChart.$bucketMinutes * 60000);
+                                        return `${volumeChart.$formatLabel(from)} – ${volumeChart.$formatTime(to)}`;
+                                    },
                                     label: context =>
                                         `${context.parsed.y.toLocaleString()} logs`
                                 }
@@ -1937,8 +1957,7 @@
                                     maxTicksLimit: 8
                                 },
                                 grid: {
-                                    color: cssVar("--chart-grid"),
-                                    drawTicks: false
+                                    display: false
                                 }
                             },
                             y: {
@@ -1967,11 +1986,18 @@
                 JSON.stringify(volumeChart.data.datasets[0].data) !== JSON.stringify(volumeValues);
 
             if (volumeDataChanged) {
+                // Drop any open tooltip: it describes the old buckets.
+                volumeChart.tooltip.setActiveElements([], { x: 0, y: 0 });
                 volumeChart.data.labels = volumeLabels;
                 volumeChart.data.datasets[0].data = volumeValues;
                 volumeChart.update("none");
             }
         }
+
+        volumeChart.$buckets = volumeBuckets;
+        volumeChart.$bucketMinutes = bucketMinutes;
+        volumeChart.$formatLabel = formatBucketLabel;
+        volumeChart.$formatTime = formatBucketTime;
 
         const severityLabels = data.logs_by_level.map(item => item.level);
         const severityValues = data.logs_by_level.map(item => item.count);
@@ -2303,11 +2329,25 @@
         drawSparkline(document.getElementById(`${id}-spark`), series);
     }
 
-    // Draw a series as a line; null points (no data) break the line.
+    // Draw a series as a line over a faint baseline. Null points (buckets
+    // with no data) break the line, so the baseline shows through there.
     function drawSparkline(svg, series) {
         svg.replaceChildren();
 
-        if (!series || !series.some(v => v !== null)) {
+        if (!series) {
+            return;
+        }
+
+        const ns = "http://www.w3.org/2000/svg";
+        const base = document.createElementNS(ns, "line");
+        base.setAttribute("class", "spark-base");
+        base.setAttribute("x1", "0");
+        base.setAttribute("x2", "100");
+        base.setAttribute("y1", "22");
+        base.setAttribute("y2", "22");
+        svg.appendChild(base);
+
+        if (!series.some(v => v !== null)) {
             return;
         }
 
@@ -2333,7 +2373,6 @@
             last = [x, y(v)];
         });
 
-        const ns = "http://www.w3.org/2000/svg";
         const path = document.createElementNS(ns, "path");
         path.setAttribute("d", d.trim());
         svg.appendChild(path);
