@@ -5,6 +5,7 @@ from django.db import IntegrityError
 from django.db import transaction
 from django.db.models import Count, Q
 from .models import LogEvent, Service
+from .kpis import compute_kpis
 from django.db.models.functions import TruncHour
 from django.utils import timezone
 from datetime import timedelta
@@ -294,6 +295,14 @@ class LogStatsView(APIView):
             "logs_by_level": list(logs_by_level),
             "logs_by_service": list(logs_by_service),
             "logs_over_time": logs_over_time,
+            # Golden signals for the header cards. They ignore the level
+            # filter on purpose; see logs/kpis.py.
+            "kpis": compute_kpis(
+                now,
+                time_ranges[time_range],
+                service=service or None,
+                environment=environment or None,
+            ),
         })
 
 

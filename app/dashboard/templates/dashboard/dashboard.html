@@ -477,11 +477,63 @@
             font-variant-numeric: tabular-nums;
         }
 
+        .stat-value {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .stat-value .stat-unit {
+            color: var(--muted);
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0;
+        }
+
+        .stat-delta {
+            min-height: 15px;
+            margin: 6px 0 0;
+            color: var(--muted);
+            font-family: var(--technical-font);
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .stat-delta.bad { color: var(--red); }
+        .stat-delta.good { color: var(--green); }
+        .stat-delta.notable { color: var(--yellow); }
+
         .stat-context {
-            margin: 8px 0 0;
+            margin: 4px 0 0;
             color: var(--muted);
             font-size: 11px;
             line-height: 1.35;
+        }
+
+        .stat-spark {
+            display: block;
+            width: 100%;
+            height: 24px;
+            margin-top: 10px;
+            color: var(--card-accent, var(--accent));
+            overflow: visible;
+        }
+
+        .stat-spark path {
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.6;
+            stroke-linejoin: round;
+            stroke-linecap: round;
+            vector-effect: non-scaling-stroke;
+        }
+
+        .stat-spark circle { fill: currentColor; }
+
+        .stat-card[data-kpi="services"][data-state="alert"] { --card-accent: var(--red); }
+        .stat-card[data-kpi="services"][data-state="alert"] .stat-icon {
+            background: color-mix(in srgb, var(--red) 14%, transparent);
+            color: var(--red);
         }
         /* Service Health Monitoring */
 
@@ -1471,65 +1523,69 @@
             </button>
         </header>
 
-        <!-- KPI cards -->
-
-        <section class="stats">
-
-            <div class="stat-card" data-tone="volume"
-                role="button" tabindex="0"
-                onclick="handleKpiClick('all')"
-                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleKpiClick('all')}">
-                <div class="stat-top">
-                    <span class="stat-label">Total Logs</span>
-                    <div class="stat-icon blue-icon" aria-hidden="true">▤</div>
-                </div>
-                <div class="stat-value" id="total-logs">-</div>
-                <p class="stat-context">Events in the selected window</p>
-            </div>
-
-             <div class="stat-card" data-tone="error"
-                role="button" tabindex="0"
+        <!-- KPI cards: golden signals. They follow the time range, service
+             and environment filters, but not severity. -->
+        <section class="stats" aria-label="Key indicators">
+            <div class="stat-card" data-tone="error" data-kpi="errors"
+                role="button" tabindex="0" aria-label="Error rate. Show error logs"
                 onclick="handleKpiClick('errors')"
                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleKpiClick('errors')}">
                 <div class="stat-top">
-                    <span class="stat-label">Errors</span>
+                    <span class="stat-label">Error rate</span>
                     <div class="stat-icon red-icon" aria-hidden="true">!</div>
                 </div>
-                <div class="stat-value" id="error-count">-</div>
-                <p class="stat-context">Error-level events</p>
+                <div class="stat-value" id="kpi-error-rate">-</div>
+                <p class="stat-delta" id="kpi-error-rate-delta"></p>
+                <p class="stat-context" id="kpi-error-rate-context"></p>
+                <svg class="stat-spark" id="kpi-error-rate-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"></svg>
             </div>
-
-            <div class="stat-card" data-tone="warning"
-                role="button" tabindex="0"
-                onclick="handleKpiClick('warnings')"
-                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleKpiClick('warnings')}">
+            <div class="stat-card" data-tone="volume" data-kpi="traffic"
+                role="button" tabindex="0" aria-label="Event rate. Show all logs"
+                onclick="handleKpiClick('traffic')"
+                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleKpiClick('traffic')}">
                 <div class="stat-top">
-                    <span class="stat-label">Warnings</span>
-                    <div class="stat-icon yellow-icon" aria-hidden="true">⚠</div>
+                    <span class="stat-label">Event rate</span>
+                    <div class="stat-icon blue-icon" aria-hidden="true">▤</div>
                 </div>
-                <div class="stat-value" id="warning-count">-</div>
-                <p class="stat-context">Warning-level events</p>
+                <div class="stat-value" id="kpi-traffic">-</div>
+                <p class="stat-delta" id="kpi-traffic-delta"></p>
+                <p class="stat-context" id="kpi-traffic-context"></p>
+                <svg class="stat-spark" id="kpi-traffic-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"></svg>
             </div>
-             <div class="stat-card" data-tone="service"
-                role="button" tabindex="0"
+            <div class="stat-card" data-tone="warning" data-kpi="latency"
+                role="button" tabindex="0" aria-label="95th percentile latency. Show all logs"
+                onclick="handleKpiClick('latency')"
+                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleKpiClick('latency')}">
+                <div class="stat-top">
+                    <span class="stat-label">p95 latency</span>
+                    <div class="stat-icon yellow-icon" aria-hidden="true">◷</div>
+                </div>
+                <div class="stat-value" id="kpi-latency">-</div>
+                <p class="stat-delta" id="kpi-latency-delta"></p>
+                <p class="stat-context" id="kpi-latency-context"></p>
+                <svg class="stat-spark" id="kpi-latency-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"></svg>
+            </div>
+            <div class="stat-card" data-tone="service" data-kpi="services"
+                role="button" tabindex="0" aria-label="Unhealthy services. Show service health"
                 onclick="handleKpiClick('services')"
                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleKpiClick('services')}">
                 <div class="stat-top">
-                    <span class="stat-label">Services Monitored</span>
+                    <span class="stat-label">Unhealthy services</span>
                     <div class="stat-icon green-icon" aria-hidden="true">⌘</div>
                 </div>
-                <div class="stat-value" id="service-count">-</div>
-                <p class="stat-context">Services reporting in this scope</p>
+                <div class="stat-value" id="kpi-services">-</div>
+                <p class="stat-delta" id="kpi-services-delta"></p>
+                <p class="stat-context" id="kpi-services-context"></p>
+                <svg class="stat-spark" id="kpi-services-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"></svg>
             </div>
         </section>
-
 
         <!-- Global Dashboard Filters -->
 
         <section class="filter-panel dashboard-filters">
             <div class="filter-panel-heading">
                 <span class="filter-panel-title">Dashboard scope</span>
-                <span class="filter-panel-note">Applied to metrics and recent logs</span>
+                <span class="filter-panel-note">Applied to metrics and recent logs. Top cards ignore severity.</span>
             </div>
 
             <div class="filters">
@@ -2215,27 +2271,208 @@
 
             const data = await response.json();
 
-            document.getElementById("total-logs").textContent =
-                data.total_logs;
-
-            document.getElementById("error-count").textContent =
-                data.error_count;
-
-            document.getElementById("warning-count").textContent =
-                data.warning_count;
-
-            document.getElementById("service-count").textContent =
-                data.logs_by_service.length;
+            renderKpis(data.kpis);
             renderCharts(data);
 
         } catch (error) {
             console.error("Stats error:", error);
-
-            document.getElementById("total-logs").textContent = "—";
-            document.getElementById("error-count").textContent = "—";
-            document.getElementById("warning-count").textContent = "—";
-            document.getElementById("service-count").textContent = "—";
+            renderKpis(null);
         }
+    }
+
+    /* ---- KPI cards (golden signals) ---- */
+
+    const KPI_IDS = ["kpi-error-rate", "kpi-traffic", "kpi-latency", "kpi-services"];
+
+    function setKpi(id, { value = "—", unit = "", delta = "", deltaClass = "", context = "", series = null }) {
+        const valueEl = document.getElementById(id);
+        valueEl.textContent = value;
+
+        if (unit) {
+            const unitEl = document.createElement("span");
+            unitEl.className = "stat-unit";
+            unitEl.textContent = unit;
+            valueEl.appendChild(unitEl);
+        }
+
+        const deltaEl = document.getElementById(`${id}-delta`);
+        deltaEl.textContent = delta;
+        deltaEl.className = `stat-delta ${deltaClass}`.trim();
+
+        document.getElementById(`${id}-context`).textContent = context;
+        drawSparkline(document.getElementById(`${id}-spark`), series);
+    }
+
+    // Draw a series as a line; null points (no data) break the line.
+    function drawSparkline(svg, series) {
+        svg.replaceChildren();
+
+        if (!series || !series.some(v => v !== null)) {
+            return;
+        }
+
+        const values = series.filter(v => v !== null);
+        const max = Math.max(...values);
+        const min = Math.min(0, ...values);
+        const span = max - min || 1;
+        const stepX = series.length > 1 ? 100 / (series.length - 1) : 0;
+        const y = v => 22 - ((v - min) / span) * 20;
+
+        let d = "";
+        let penDown = false;
+        let last = null;
+
+        series.forEach((v, i) => {
+            if (v === null) {
+                penDown = false;
+                return;
+            }
+            const x = (i * stepX).toFixed(2);
+            d += `${penDown ? "L" : "M"}${x} ${y(v).toFixed(2)} `;
+            penDown = true;
+            last = [x, y(v)];
+        });
+
+        const ns = "http://www.w3.org/2000/svg";
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute("d", d.trim());
+        svg.appendChild(path);
+
+        if (last) {
+            const dot = document.createElementNS(ns, "circle");
+            dot.setAttribute("cx", last[0]);
+            dot.setAttribute("cy", last[1].toFixed(2));
+            dot.setAttribute("r", "1.8");
+            svg.appendChild(dot);
+        }
+    }
+
+    function windowLabel() {
+        const range = document.getElementById("time-range").value;
+        return { "1h": "previous hour", "24h": "previous 24h", "7d": "previous 7d" }[range] || "previous window";
+    }
+
+    function formatCount(n) {
+        return Number(n).toLocaleString();
+    }
+
+    function formatDuration(ms) {
+        if (ms === null || ms === undefined) return { value: "—", unit: "" };
+        if (ms >= 1000) return { value: (ms / 1000).toFixed(ms >= 10000 ? 0 : 1), unit: "s" };
+        return { value: String(Math.round(ms)), unit: "ms" };
+    }
+
+    function formatRate(perMinute) {
+        // Low-volume scopes read better per hour than as 0.01/min.
+        if (perMinute > 0 && perMinute < 1) {
+            const perHour = perMinute * 60;
+            return { value: perHour.toFixed(perHour < 10 ? 1 : 0), unit: "/hr" };
+        }
+        return {
+            value: perMinute >= 100 ? Math.round(perMinute).toLocaleString() : String(perMinute),
+            unit: "/min",
+        };
+    }
+
+    function arrow(change) {
+        return change > 0 ? "▲" : change < 0 ? "▼" : "■";
+    }
+
+    function renderKpis(kpis) {
+        if (!kpis) {
+            KPI_IDS.forEach(id => setKpi(id, { context: "Unavailable" }));
+            return;
+        }
+
+        const vs = windowLabel();
+
+        // Error rate: up is bad.
+        const er = kpis.error_rate;
+        let erDelta = "";
+        let erClass = "";
+        if (er.change_points !== null) {
+            erDelta = `${arrow(er.change_points)} ${Math.abs(er.change_points).toFixed(1)} pts vs ${vs}`;
+            erClass = er.change_points > 0.5 ? "bad" : er.change_points < -0.5 ? "good" : "";
+        } else if (er.percent !== null) {
+            erDelta = `No events in ${vs}`;
+        }
+        setKpi("kpi-error-rate", {
+            value: er.percent === null ? "—" : er.percent.toFixed(1),
+            unit: er.percent === null ? "" : "%",
+            delta: erDelta,
+            deltaClass: erClass,
+            context: er.total
+                ? `${formatCount(er.errors)} of ${formatCount(er.total)} events`
+                : "No events in this window",
+            series: er.series,
+        });
+
+        // Traffic: big swings either way are worth a look.
+        const tr = kpis.traffic;
+        const rate = formatRate(tr.events_per_minute);
+        let trDelta = "";
+        let trClass = "";
+        if (tr.change_pct !== null) {
+            trDelta = `${arrow(tr.change_pct)} ${Math.abs(tr.change_pct).toFixed(0)}% vs ${vs}`;
+            trClass = Math.abs(tr.change_pct) >= 50 ? "notable" : "";
+        } else if (tr.total) {
+            trDelta = `No events in ${vs}`;
+        }
+        setKpi("kpi-traffic", {
+            value: rate.value,
+            unit: rate.unit,
+            delta: trDelta,
+            deltaClass: trClass,
+            context: `${formatCount(tr.total)} events in this window`,
+            series: tr.series,
+        });
+
+        // p95 latency: up is bad.
+        const lat = kpis.latency_p95;
+        const dur = formatDuration(lat.ms);
+        let latDelta = "";
+        let latClass = "";
+        if (lat.change_pct !== null) {
+            latDelta = `${arrow(lat.change_pct)} ${Math.abs(lat.change_pct).toFixed(0)}% vs ${vs}`;
+            latClass = lat.change_pct >= 20 ? "bad" : lat.change_pct <= -20 ? "good" : "";
+        }
+        setKpi("kpi-latency", {
+            value: dur.value,
+            unit: dur.unit,
+            delta: latDelta,
+            deltaClass: latClass,
+            context: lat.samples
+                ? `From ${formatCount(lat.samples)} timed events`
+                : "No duration data (performance.duration_ms)",
+            series: lat.series,
+        });
+
+        // Unhealthy services: anything above zero needs attention.
+        const sv = kpis.services;
+        const card = document.querySelector('.stat-card[data-kpi="services"]');
+        card.dataset.state = sv.unhealthy > 0 ? "alert" : "ok";
+
+        let svContext = "No services reporting";
+        if (sv.total && sv.unhealthy === 0) {
+            svContext = "All services healthy";
+        } else if (sv.unhealthy) {
+            svContext = sv.unhealthy_services
+                .slice(0, 2)
+                .map(s => `${s.service_name} ${s.status.toLowerCase()}`)
+                .join(", ") + (sv.unhealthy > 2 ? ` +${sv.unhealthy - 2} more` : "");
+        }
+
+        const parts = [];
+        if (sv.down) parts.push(`${sv.down} down`);
+        if (sv.degraded) parts.push(`${sv.degraded} degraded`);
+
+        setKpi("kpi-services", {
+            value: String(sv.unhealthy),
+            unit: `of ${sv.total}`,
+            delta: parts.join(" · "),
+            deltaClass: sv.down ? "bad" : sv.degraded ? "notable" : "",
+            context: svContext,
+        });
     }
 
 
@@ -2472,12 +2709,8 @@
         document.getElementById("level").value = "";
         document.getElementById("service").value = "";
 
-        // Apply the requested severity to both filter levels.
-        const severity = type === "errors"
-            ? "ERROR"
-            : type === "warnings"
-                ? "WARNING"
-                : "";
+        // Error rate opens error logs; traffic and latency open all logs.
+        const severity = type === "errors" ? "ERROR" : "";
 
         document.getElementById("global-level").value = severity;
         document.getElementById("level").value = severity;

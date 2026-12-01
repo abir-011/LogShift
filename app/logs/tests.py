@@ -12,7 +12,8 @@ from rest_framework.test import APITestCase
 from rest_framework.test import APIClient
 from rest_framework import status
 
-from .models import LogEvent
+from .kpis import SPARKLINE_POINTS, compute_kpis
+from .models import LogEvent, Service
 from .models import LogDeletionAudit
 from .admin_views import create_preview_token
 
@@ -935,3 +936,177 @@ class LogManagementTests(APITestCase):
 
         self.assertEqual(second_page.status_code, status.HTTP_200_OK)
         self.assertEqual(len(second_page.data["results"]), 2)
+
+
+class GoldenSignalKpiTests(APITestCase):
+    """The header KPIs: error rate, traffic, p95 latency, service health."""
+
+    def setUp(self):
+        self.now = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+        self.window = timedelta(hours=1)
+        self.user = get_user_model().objects.create_user(
+            username="kpi-viewer",
+            password="test-password",
+        )
+        self.counter = 0
+
+    def log(self, minutes_ago, level="INFO", service="payment-service",
+            environment="production", duration=None):
+        self.counter += 1
+        performance = {} if duration is None else {"duration_ms": duration}
+        return LogEvent.objects.create(
+            event_id=f"evt-kpi-{self.counter}",
+            timestamp=self.now - timedelta(minutes=minutes_ago),
+            service_name=service,
+            environment=environment,
+            level=level,
+            message="kpi test event",
+            performance=performance,
+        )
+
+    def kpis(self, **filters):
+        return compute_kpis(self.now, self.window, **filters)
+
+    def test_empty_window_has_no_rates(self):
+        kpis = self.kpis()
+
+        self.assertIsNone(kpis["error_rate"]["percent"])
+        self.assertEqual(kpis["traffic"]["events_per_minute"], 0)
+        self.assertIsNone(kpis["traffic"]["change_pct"])
+        self.assertIsNone(kpis["latency_p95"]["ms"])
+        self.assertEqual(kpis["latency_p95"]["samples"], 0)
+        self.assertEqual(len(kpis["traffic"]["series"]), SPARKLINE_POINTS)
+
+    def test_error_rate_counts_error_and_critical(self):
+        for _ in range(6):
+            self.log(10)
+        self.log(10, level="ERROR")
+        self.log(10, level="CRITICAL")
+        self.log(10, level="WARNING")
+        self.log(10, level="ERROR")
+
+        error_rate = self.kpis()["error_rate"]
+
+        self.assertEqual(error_rate["errors"], 3)
+        self.assertEqual(error_rate["total"], 10)
+        self.assertEqual(error_rate["percent"], 30.0)
+
+    def test_error_rate_change_is_in_points_against_previous_window(self):
+        # Previous hour: 1 error in 10 (10 %). Current hour: 3 in 10 (30 %).
+        for i in range(10):
+            self.log(70, level="ERROR" if i == 0 else "INFO")
+        for i in range(10):
+            self.log(5, level="ERROR" if i < 3 else "INFO")
+
+        error_rate = self.kpis()["error_rate"]
+
+        self.assertEqual(error_rate["previous_percent"], 10.0)
+        self.assertEqual(error_rate["change_points"], 20.0)
+
+    def test_traffic_is_events_per_minute_with_change(self):
+        for _ in range(30):
+            self.log(90)
+        for _ in range(60):
+            self.log(20)
+
+        traffic = self.kpis()["traffic"]
+
+        self.assertEqual(traffic["events_per_minute"], 1.0)
+        self.assertEqual(traffic["previous_events_per_minute"], 0.5)
+        self.assertEqual(traffic["change_pct"], 100.0)
+        self.assertEqual(sum(traffic["series"]), 60)
+
+    def test_events_outside_both_windows_are_ignored(self):
+        self.log(200)
+        self.log(-5)  # in the future
+
+        self.assertEqual(self.kpis()["traffic"]["total"], 0)
+
+    def test_p95_latency_uses_numeric_durations_only(self):
+        for ms in range(1, 101):
+            self.log(10, duration=ms)
+        self.log(10)  # no duration
+        self.log(10, duration="slow")  # not a number
+        self.log(10, duration=True)  # not a number either
+
+        latency = self.kpis()["latency_p95"]
+
+        self.assertEqual(latency["samples"], 100)
+        self.assertAlmostEqual(latency["ms"], 95.0, delta=0.1)
+
+    def test_sparkline_puts_events_in_the_right_bucket(self):
+        # 12 buckets of 5 minutes over the last hour.
+        self.log(57)  # first bucket
+        self.log(1, level="ERROR")  # last bucket
+
+        kpis = self.kpis()
+
+        self.assertEqual(kpis["traffic"]["series"][0], 1)
+        self.assertEqual(kpis["traffic"]["series"][-1], 1)
+        self.assertEqual(sum(kpis["traffic"]["series"]), 2)
+        self.assertEqual(kpis["error_rate"]["series"][0], 0.0)
+        self.assertEqual(kpis["error_rate"]["series"][-1], 100.0)
+        self.assertIsNone(kpis["error_rate"]["series"][5])
+
+    def test_service_and_environment_filters_apply(self):
+        self.log(5, level="ERROR", service="auth-service")
+        self.log(5, service="payment-service")
+        self.log(5, level="ERROR", service="payment-service", environment="staging")
+
+        kpis = self.kpis(service="payment-service", environment="production")
+
+        self.assertEqual(kpis["error_rate"]["total"], 1)
+        self.assertEqual(kpis["error_rate"]["percent"], 0.0)
+
+    def test_unhealthy_services_by_heartbeat_age(self):
+        real_now = datetime.now(timezone.utc)
+        for name, age in [("a", 10), ("b", 90), ("c", 600)]:
+            Service.objects.create(
+                service_name=name,
+                environment="production",
+                last_heartbeat=real_now - timedelta(seconds=age),
+            )
+
+        services = self.kpis()["services"]
+
+        self.assertEqual(services["total"], 3)
+        self.assertEqual(services["unhealthy"], 2)
+        self.assertEqual(services["degraded"], 1)
+        self.assertEqual(services["down"], 1)
+        self.assertEqual(
+            {s["service_name"] for s in services["unhealthy_services"]},
+            {"b", "c"},
+        )
+
+    def test_stats_endpoint_returns_kpis_and_ignores_level_filter(self):
+        LogEvent.objects.create(
+            event_id="evt-kpi-api-1",
+            timestamp=datetime.now(timezone.utc) - timedelta(minutes=5),
+            service_name="payment-service",
+            environment="production",
+            level="INFO",
+            message="ok",
+        )
+        LogEvent.objects.create(
+            event_id="evt-kpi-api-2",
+            timestamp=datetime.now(timezone.utc) - timedelta(minutes=5),
+            service_name="payment-service",
+            environment="production",
+            level="ERROR",
+            message="failed",
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            "/api/v1/stats/", {"time_range": "1h", "level": "ERROR"}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # The level filter narrows the charts...
+        self.assertEqual(response.data["total_logs"], 1)
+        # ...but the error rate still compares errors with all events.
+        self.assertEqual(response.data["kpis"]["error_rate"]["percent"], 50.0)
+        self.assertEqual(
+            set(response.data["kpis"]),
+            {"error_rate", "traffic", "latency_p95", "services"},
+        )
