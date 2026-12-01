@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.core.cache import cache
 from django.db import IntegrityError
 from django.test import override_settings
 from django.urls import reverse
@@ -375,6 +376,33 @@ class LogIngestionTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["total_logs"], 1)
         self.assertEqual(response.data["error_count"], 1)
+
+    def test_statistics_count_critical_as_errors(self):
+        self.client.post("/api/v1/logs/", self.payload, format="json")
+        self.client.post(
+            "/api/v1/logs/",
+            {**self.payload, "event_id": "evt-test-crit", "level": "CRITICAL"},
+            format="json",
+        )
+
+        response = self.client.get("/api/v1/stats/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["error_count"], 2)
+
+    def test_statistics_rejects_invalid_level(self):
+        response = self.client.get("/api/v1/stats/", {"level": "LOUD"})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_log_queries_use_separate_throttle_from_ingestion(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+        # More reads than the 60/min ingestion limit must still succeed.
+        for _ in range(65):
+            response = self.client.get("/api/v1/logs/")
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_health_endpoint(self):
         response = self.client.get("/health/")

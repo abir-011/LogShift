@@ -35,6 +35,15 @@ class LogPagination(PageNumberPagination):
 
 class LogIngestView(APIView):
     throttle_scope = "log_ingest"
+
+    def get_throttles(self):
+        # Dashboard queries get their own, more generous limit so that
+        # filtering and paging do not compete with the ingestion limit.
+        if self.request.method == "GET":
+            self.throttle_scope = "log_query"
+
+        return super().get_throttles()
+
     def get_authenticators(self):
         if self.request.method == "POST":
             return [LogShiftAPIKeyAuthentication()]
@@ -210,7 +219,20 @@ class LogStatsView(APIView):
         )
 
         if level:
-            logs = logs.filter(level=level.upper())
+            level = level.upper()
+
+            if level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+                return Response(
+                    {
+                        "error": (
+                            "Invalid level. Use DEBUG, INFO, WARNING, "
+                            "ERROR or CRITICAL."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            logs = logs.filter(level=level)
 
         if service:
             logs = logs.filter(service_name=service)
@@ -247,7 +269,8 @@ class LogStatsView(APIView):
 
         total_logs = logs.count()
 
-        error_count = logs.filter(level="ERROR").count()
+        # CRITICAL events are errors too; logs_by_level keeps them separate.
+        error_count = logs.filter(level__in=["ERROR", "CRITICAL"]).count()
         warning_count = logs.filter(level="WARNING").count()
 
         logs_by_level = (

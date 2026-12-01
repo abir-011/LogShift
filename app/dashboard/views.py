@@ -100,16 +100,3 @@ class InfrastructureMetricIngestView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
-
-    def post(self, request):
-        serializer = InfrastructureMetricSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        metric = serializer.save()
-
-        return Response(
-            {
-                "message": "Infrastructure metric recorded successfully.",
-                "collected_at": metric.collected_at,
-            },
-            status=status.HTTP_201_CREATED,
-        )
