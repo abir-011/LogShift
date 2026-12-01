@@ -1,10 +1,31 @@
 
 services:
+  caddy:
+    image: caddy:2.10.2
+    container_name: logshift-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      # Public hostname, e.g. logshift.duckdns.org. Read from the .env file
+      # next to this compose file; only this value is passed to Caddy.
+      LOGSHIFT_DOMAIN: ${LOGSHIFT_DOMAIN:?LOGSHIFT_DOMAIN must be set in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
   web:
     image: 522979904445.dkr.ecr.ap-southeast-2.amazonaws.com/logshift:${IMAGE_TAG:?IMAGE_TAG must be explicitly set}
     container_name: logshift-web
+    # Reachable only from the EC2 host (deploy.sh health check) and from
+    # Caddy over the Compose network. The public goes through Caddy.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - .env
     depends_on:
@@ -30,4 +51,5 @@ services:
 
 volumes:
   postgres_data:
-
+  caddy_data:
+  caddy_config:

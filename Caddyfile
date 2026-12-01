@@ -1,0 +1,16 @@
+# LogShift public HTTPS entry point.
+# Caddy obtains and renews a Let's Encrypt certificate for LOGSHIFT_DOMAIN
+# automatically and redirects HTTP to HTTPS.
+{$LOGSHIFT_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+
+	# Caddy sets X-Forwarded-Proto, which Django trusts when LOGSHIFT_HTTPS=true.
+	reverse_proxy web:8000
+}

@@ -315,15 +315,32 @@ curl http://localhost:8000/health/
 
 ### 6. Production access
 
-The dashboard and APIs are accessible through the EC2 public IPv4 address.
+The dashboard and APIs are served over HTTPS through a free DuckDNS hostname:
 
 ```text
-http://YOUR_EC2_PUBLIC_IP:8000/
+https://YOUR_SUBDOMAIN.duckdns.org/
 ```
 
-The Security Group restricts SSH (22) and application access (8000) to the developer's public IP. PostgreSQL (5432) is not exposed publicly.
+A Caddy container (`logshift-caddy`) terminates TLS with an automatically renewed Let's Encrypt certificate, redirects HTTP to HTTPS, and proxies to Gunicorn. The `web` container's port 8000 is bound to `127.0.0.1` only, so Django is never exposed directly.
 
-The current learning deployment uses HTTP rather than HTTPS and should not be used to transmit sensitive information.
+| Port | Open to | Purpose |
+|---|---|---|
+| 80 | Internet | Let's Encrypt validation and redirect to HTTPS |
+| 443 | Internet | LogShift over HTTPS |
+| 22 | Developer IP (plus the temporary GitHub Actions rule during deploys) | SSH |
+| 8000 | Not exposed | Gunicorn, reached by Caddy and the deploy health check |
+| 5432 | Not exposed | PostgreSQL |
+
+Production `.env` settings for HTTPS:
+
+```env
+LOGSHIFT_DOMAIN=YOUR_SUBDOMAIN.duckdns.org
+LOGSHIFT_HTTPS=True
+CSRF_TRUSTED_ORIGINS=https://YOUR_SUBDOMAIN.duckdns.org
+ALLOWED_HOSTS=YOUR_SUBDOMAIN.duckdns.org,localhost,127.0.0.1
+```
+
+Because the EC2 public IP changes after a stop/start, `scripts/duckdns-update.sh` runs from cron at boot and every five minutes to point the hostname at the current IP. The link only works while the instance is running.
 
 ### 7. EC2 lifecycle management
 
