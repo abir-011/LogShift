@@ -154,6 +154,16 @@ jobs:
           echo "$EC2_SSH_PRIVATE_KEY" > ~/.ssh/logshift_deploy
           chmod 600 ~/.ssh/logshift_deploy
 
+          # The instance holds plain copies of the deploy files, not a git
+          # checkout, so ship this commit's versions before deploying.
+          echo "Copying deploy files to EC2..."
+          tar -czf - docker-compose.prod.yml Caddyfile \
+              scripts/deploy.sh scripts/duckdns-update.sh |
+            ssh -o StrictHostKeyChecking=accept-new \
+              -i ~/.ssh/logshift_deploy \
+              ubuntu@"$EC2_HOST" \
+              'tar -xzf - -C /home/ubuntu/LogShift && chmod +x /home/ubuntu/LogShift/scripts/*.sh'
+
           ssh -o StrictHostKeyChecking=accept-new \
             -i ~/.ssh/logshift_deploy \
             ubuntu@"$EC2_HOST" \

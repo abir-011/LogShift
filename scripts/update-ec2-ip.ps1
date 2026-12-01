@@ -65,21 +65,25 @@ if (-not $HostsMatch.Success) {
     throw "ALLOWED_HOSTS not found in local .env"
 }
 
-$ExistingHosts = $HostsMatch.Groups[1].Value -split ',' |
-    ForEach-Object { $_.Trim() } |
-    Where-Object {
-        $_ -and $_ -notmatch '^\d{1,3}(\.\d{1,3}){3}$'
-    }
+function Merge-AllowedHosts([string]$HostsValue) {
+    # Keep every non-IP entry (e.g. logshift.duckdns.org) and swap in the
+    # instance's current IPs.
+    $Kept = $HostsValue -split ',' |
+        ForEach-Object { $_.Trim() } |
+        Where-Object {
+            $_ -and $_ -notmatch '^\d{1,3}(\.\d{1,3}){3}$'
+        }
 
-$AllowedHosts = @(
-    $ExistingHosts
-    $PublicIp
-    $PrivateIp
-    "localhost"
-    "127.0.0.1"
-) | Select-Object -Unique
+    return (@(
+        $Kept
+        $PublicIp
+        $PrivateIp
+        "localhost"
+        "127.0.0.1"
+    ) | Select-Object -Unique) -join ','
+}
 
-$AllowedHostsString = $AllowedHosts -join ','
+$LocalAllowedHosts = Merge-AllowedHosts $HostsMatch.Groups[1].Value
 
 # 4. Update EC2 .env and recreate web container
 Write-Host "`nUpdating EC2 configuration..." -ForegroundColor Cyan
@@ -99,8 +103,35 @@ if ($CurrentTag -notmatch '^[0-9a-f]{40}$') {
 
 Write-Host "Preserving deployed version: $CurrentTag" -ForegroundColor Green
 
-$RemoteCommand = "grep -q '^ALLOWED_HOSTS=' $RemoteDir/.env && sed -i 's|^ALLOWED_HOSTS=.*|ALLOWED_HOSTS=$AllowedHostsString|' $RemoteDir/.env && cd $RemoteDir && IMAGE_TAG=$CurrentTag docker compose -f docker-compose.prod.yml up -d --force-recreate web && docker compose -f docker-compose.prod.yml exec -T web printenv ALLOWED_HOSTS"
+# Build the server's ALLOWED_HOSTS from the server's own .env, never from the
+# local one: the local file has no production domain, and copying it across
+# makes Django reject https://<domain>/ with "Bad Request (400)".
+$RemoteHostsLine = & ssh -i $SshKey -o ConnectTimeout=15 $Target `
+    "grep -m1 '^ALLOWED_HOSTS=' $RemoteDir/.env"
 
+if ($LASTEXITCODE -ne 0 -or -not $RemoteHostsLine) {
+    throw "ALLOWED_HOSTS not found in the EC2 .env"
+}
+
+$RemoteDomainLine = & ssh -i $SshKey -o ConnectTimeout=15 $Target `
+    "grep -m1 '^LOGSHIFT_DOMAIN=' $RemoteDir/.env || true"
+
+$RemoteHosts = ($RemoteHostsLine.Trim() -replace '^ALLOWED_HOSTS=', '')
+$RemoteDomain = ("$RemoteDomainLine".Trim() -replace '^LOGSHIFT_DOMAIN=', '')
+
+if ($RemoteDomain) {
+    $RemoteHosts = "$RemoteDomain,$RemoteHosts"
+}
+
+$AllowedHostsString = Merge-AllowedHosts $RemoteHosts
+
+if ($RemoteDomain -and ($AllowedHostsString -split ',') -notcontains $RemoteDomain) {
+    throw "Refusing to drop $RemoteDomain from ALLOWED_HOSTS."
+}
+
+Write-Host "EC2 ALLOWED_HOSTS: $AllowedHostsString" -ForegroundColor Green
+
+$RemoteCommand = "sed -i 's|^ALLOWED_HOSTS=.*|ALLOWED_HOSTS=$AllowedHostsString|' $RemoteDir/.env && cd $RemoteDir && IMAGE_TAG=$CurrentTag docker compose -f docker-compose.prod.yml up -d --no-deps --force-recreate web && IMAGE_TAG=$CurrentTag docker compose -f docker-compose.prod.yml exec -T web printenv ALLOWED_HOSTS"
 
 & ssh -i $SshKey -o ConnectTimeout=15 $Target $RemoteCommand
 
@@ -112,7 +143,7 @@ if ($LASTEXITCODE -ne 0) {
 $UpdatedEnv = [regex]::Replace(
     $EnvText,
     '(?m)^ALLOWED_HOSTS=.*$',
-    "ALLOWED_HOSTS=$AllowedHostsString"
+    "ALLOWED_HOSTS=$LocalAllowedHosts"
 )
 
 [System.IO.File]::WriteAllText(

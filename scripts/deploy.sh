@@ -81,8 +81,26 @@ rollback() {
     return 1
 }
 
+# Make sure the HTTPS front end is running and has loaded the current
+# Caddyfile (CI copies a fresh one before each deploy). Compose needs
+# IMAGE_TAG set to parse the file even though Caddy does not use it.
+ensure_caddy() {
+    local tag="$1"
+
+    if ! IMAGE_TAG="$tag" docker compose \
+        -f "$COMPOSE_FILE" up -d --no-deps caddy; then
+        echo "WARNING: Could not start Caddy. HTTPS may be unavailable."
+        return 0
+    fi
+
+    docker exec logshift-caddy caddy reload \
+        --config /etc/caddy/Caddyfile --adapter caddyfile ||
+        echo "WARNING: Caddy did not reload its configuration."
+}
+
 if [[ "$LATEST_TAG" == "$CURRENT_TAG" ]]; then
     echo "Already running the latest image."
+    ensure_caddy "$CURRENT_TAG"
     exit 0
 fi
 
@@ -121,6 +139,7 @@ fi
 for attempt in {1..12}; do
     if curl -fsS "$HEALTH_URL" >/dev/null; then
         echo "Deployment successful: $LATEST_TAG"
+        ensure_caddy "$LATEST_TAG"
         exit 0
     fi
 

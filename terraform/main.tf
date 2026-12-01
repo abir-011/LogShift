@@ -136,19 +136,28 @@ resource "aws_security_group" "logshift" {
   description = "launch-wizard-1 created 2026-11-09T18:47:40.535Z"
   vpc_id      = "vpc-0cdb8cbe431716cee"
 
+  # Public traffic goes through Caddy: 80 for Let's Encrypt and the HTTPS
+  # redirect, 443 for LogShift. Gunicorn's port 8000 is bound to 127.0.0.1
+  # on the instance and is not opened here.
   ingress {
-    description = "LogShift dashboard access"
-    from_port   = 8000
-    to_port     = 8000
+    from_port   = 80
+    to_port     = 80
     protocol    = "tcp"
-    cidr_blocks = ["49.37.10.246/32"]
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
   }
 
   ingress {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = ["49.37.10.246/32"]
+    cidr_blocks = ["49.37.11.46/32"]
   }
 
   egress {
