@@ -77,6 +77,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "dashboard",
     "logs",
+    "alerts",
 ]
 
 MIDDLEWARE = [
