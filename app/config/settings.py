@@ -88,6 +88,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'accounts.session_timeout.IdleTimeoutMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -196,6 +197,13 @@ LOGSHIFT_LOG_RETENTION_DAYS = int(
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/login/"
+
+# Sign out when the browser closes, and after this many hours without
+# activity (0 turns the idle limit off).
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+LOGSHIFT_SESSION_IDLE_HOURS = float(
+    os.environ.get("LOGSHIFT_SESSION_IDLE_HOURS", "8")
+)
 
 # Log ingestion API authentication
 LOGSHIFT_INGEST_API_KEY = os.environ.get("LOGSHIFT_INGEST_API_KEY", "")

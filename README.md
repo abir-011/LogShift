@@ -491,6 +491,8 @@ Superadmins manage accounts at `/administration/users/`. Every change is audited
 
 Five failed sign-ins for a username from one address, or 30 from one address in total, pause sign-in from that address for 15 minutes. A superadmin resetting the password lifts it for that user.
 
+People are signed out when the browser closes and after 8 hours without activity (`LOGSHIFT_SESSION_IDLE_HOURS`; `0` turns it off). Background refreshes don't count as activity.
+
 ## Log Retention
 
 The alert worker deletes logs older than 90 days once a day and records each run in Log Management's deletion history. `LOGSHIFT_LOG_RETENTION_DAYS` changes the period; `0` turns it off. `python manage.py apply_retention --dry-run` shows what would go.

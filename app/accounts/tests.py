@@ -1,5 +1,6 @@
 from datetime import timedelta
 from importlib import import_module
+from unittest.mock import patch
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -263,3 +264,74 @@ class LockoutTests(TestCase):
     def test_typed_usernames_are_not_stored(self):
         self.login(username="oops-my-password")
         self.assertNotIn("oops", str(list(LoginFailure.objects.values())))
+
+
+class IdleTimeoutTests(TestCase):
+    HOUR = 3600
+    SUMMARY = "/api/v1/alerts/summary/"
+
+    def setUp(self):
+        User.objects.create_user("viewer", password=PASSWORD)
+        patcher = patch("accounts.session_timeout.time.time")
+        self.clock = patcher.start()
+        self.addCleanup(patcher.stop)
+        self.at(0)
+        self.client.login(username="viewer", password=PASSWORD)
+        self.client.get("/")
+
+    def at(self, hours):
+        self.clock.return_value = 1_800_000_000 + hours * self.HOUR
+
+    def test_cookie_ends_with_the_browser(self):
+        response = self.client.post("/login/", {"username": "viewer", "password": PASSWORD})
+        self.assertEqual(response.cookies["sessionid"]["max-age"], "")
+        self.assertEqual(response.cookies["sessionid"]["expires"], "")
+
+    def test_idle_page_load_goes_to_login(self):
+        self.at(8)
+        self.assertRedirects(self.client.get("/resolve/"), "/login/?next=/resolve/")
+
+    def test_page_loads_keep_the_session(self):
+        for hours in (7, 14, 21):
+            self.at(hours)
+            self.assertEqual(self.client.get("/").status_code, 200)
+
+    def test_background_refreshes_do_not_keep_the_session(self):
+        for hours in (3, 6, 7.9):
+            self.at(hours)
+            self.assertEqual(self.client.get(self.SUMMARY).status_code, 200)
+        self.at(8)
+        response = self.client.get(self.SUMMARY)
+        self.assertIn(response.status_code, (401, 403))
+        self.assertEqual(response["X-LogShift-Signed-Out"], "1")
+
+    def test_marked_requests_and_changes_keep_the_session(self):
+        self.at(7)
+        self.client.get(self.SUMMARY, headers={"X-LogShift-Active": "1"})
+        self.at(14)
+        self.client.post("/api/v1/alerts/999/acknowledge/")
+        self.at(21)
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+    def test_signed_in_permission_errors_are_not_marked_signed_out(self):
+        response = self.client.get("/api/v1/alert-rules/")
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn("X-LogShift-Signed-Out", response)
+
+    def test_expired_session_cannot_be_revived(self):
+        key = self.client.session.session_key
+        self.at(8)
+        self.client.get(self.SUMMARY, headers={"X-LogShift-Active": "1"})
+        self.at(1)
+        self.client.cookies["sessionid"] = key
+        self.assertEqual(self.client.get("/").status_code, 302)
+
+    def test_can_sign_in_again_after_expiry(self):
+        self.at(9)
+        self.client.post("/login/", {"username": "viewer", "password": PASSWORD})
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+    @override_settings(LOGSHIFT_SESSION_IDLE_HOURS=0)
+    def test_zero_turns_the_limit_off(self):
+        self.at(100)
+        self.assertEqual(self.client.get("/").status_code, 200)
