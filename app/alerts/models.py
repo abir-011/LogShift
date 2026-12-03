@@ -37,11 +37,13 @@ class AlertRule(models.Model):
     KIND_ERROR_RATE = "error_rate"
     KIND_HEARTBEAT_MISSING = "heartbeat_missing"
     KIND_DISK_USAGE = "disk_usage"
+    KIND_BACKUP_OVERDUE = "backup_overdue"
 
     KIND_CHOICES = [
         (KIND_ERROR_RATE, "Error rate"),
         (KIND_HEARTBEAT_MISSING, "Missing heartbeat"),
         (KIND_DISK_USAGE, "Disk usage"),
+        (KIND_BACKUP_OVERDUE, "Backup overdue"),
     ]
 
     # What `threshold` means for each kind, for labels and validation.
@@ -49,6 +51,7 @@ class AlertRule(models.Model):
         KIND_ERROR_RATE: "%",
         KIND_HEARTBEAT_MISSING: "s",
         KIND_DISK_USAGE: "%",
+        KIND_BACKUP_OVERDUE: "h",
     }
 
     name = models.CharField(max_length=120)
@@ -66,7 +69,8 @@ class AlertRule(models.Model):
         help_text=(
             "Error rate: percent of events that are ERROR or CRITICAL. "
             "Missing heartbeat: seconds since the last heartbeat. "
-            "Disk usage: percent used."
+            "Disk usage: percent used. "
+            "Backup overdue: hours since the last good backup."
         )
     )
     window_minutes = models.PositiveIntegerField(
@@ -108,6 +112,8 @@ class AlertRule(models.Model):
     def threshold_label(self):
         if self.kind == self.KIND_HEARTBEAT_MISSING:
             return human_seconds(self.threshold)
+        if self.kind == self.KIND_BACKUP_OVERDUE:
+            return f"{self.threshold:g} h"
         unit = self.THRESHOLD_UNITS.get(self.kind, "")
         return f"{self.threshold:g}{unit}"
 
@@ -215,6 +221,20 @@ class AlertEvent(models.Model):
     def __str__(self):
         who = self.actor_username or "LogShift"
         return f"{self.get_kind_display()} by {who} at {self.at:%Y-%m-%d %H:%M}"
+
+
+class BackupRecord(models.Model):
+    """A verified database backup, reported by scripts/backup-db.sh."""
+
+    key = models.CharField(max_length=300, unique=True)
+    completed_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        db_table = "backup_records"
+        ordering = ["-completed_at"]
+
+    def __str__(self):
+        return f"{self.key} ({self.completed_at:%Y-%m-%d %H:%M})"
 
 
 class AlertWorkerStatus(models.Model):

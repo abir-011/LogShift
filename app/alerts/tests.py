@@ -1,8 +1,9 @@
 from datetime import datetime, timedelta, timezone as dt_timezone
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 
@@ -11,7 +12,7 @@ from logs.models import LogEvent, Service
 
 from . import engine
 from .engine import AlertActionError, evaluate_all
-from .models import Alert, AlertEvent, AlertRule
+from .models import Alert, AlertEvent, AlertRule, BackupRecord
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=dt_timezone.utc)
 
@@ -61,7 +62,7 @@ class DefaultRuleTests(TestCase):
         self.assertEqual(
             names,
             {"High error rate", "Elevated error rate", "Service down",
-             "Disk filling", "Disk almost full"},
+             "Disk filling", "Disk almost full", "Backup overdue"},
         )
 
 
@@ -338,6 +339,78 @@ class DiskRuleTests(AlertTestCase):
         alert = Alert.objects.get()
         self.assertTrue(alert.is_open)
         self.assertEqual(alert.clear_streak, 0)
+
+
+class BackupRuleTests(AlertTestCase):
+    def setUp(self):
+        super().setUp()
+        self.rule(kind=AlertRule.KIND_BACKUP_OVERDUE, threshold=26)
+        patcher = patch("alerts.engine.host_uptime", return_value=timedelta(days=3))
+        self.uptime = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def backup(self, hours_ago, key="daily/a.dump"):
+        BackupRecord.objects.create(key=key, completed_at=NOW - timedelta(hours=hours_ago))
+
+    def test_no_backups_recorded_is_skipped(self):
+        result = evaluate_all(NOW)
+        self.assertEqual(result.skipped_rules, ["Test rule"])
+        self.assertFalse(Alert.objects.exists())
+
+    def test_recent_backup_does_not_fire(self):
+        self.backup(25)
+        evaluate_all(NOW)
+        self.assertFalse(Alert.objects.exists())
+
+    def test_fires_when_overdue_and_resolves_after_a_new_backup(self):
+        self.backup(27)
+        evaluate_all(NOW)
+        alert = Alert.objects.get()
+        self.assertEqual(alert.scope_key, "backup")
+        self.assertIn("27 h ago (threshold 26 h)", alert.summary)
+
+        self.backup(0, key="daily/b.dump")
+        evaluate_all(NOW + timedelta(minutes=1))
+        evaluate_all(NOW + timedelta(minutes=2))
+        alert.refresh_from_db()
+        self.assertEqual(alert.status, Alert.STATUS_RESOLVED)
+
+    def test_waits_for_cron_after_the_server_boots(self):
+        self.backup(60)
+        self.uptime.return_value = timedelta(minutes=10)
+        evaluate_all(NOW)
+        self.assertFalse(Alert.objects.exists())
+
+        self.uptime.return_value = timedelta(hours=3)
+        evaluate_all(NOW)
+        self.assertTrue(Alert.objects.exists())
+
+    def test_reboot_does_not_resolve_an_open_alert(self):
+        self.backup(27)
+        evaluate_all(NOW)
+        self.uptime.return_value = timedelta(minutes=1)
+        for minute in range(1, 4):
+            evaluate_all(NOW + timedelta(minutes=minute))
+        self.assertTrue(Alert.objects.get().is_open)
+
+    def test_fires_when_uptime_is_unknown(self):
+        self.backup(27)
+        self.uptime.return_value = None
+        evaluate_all(NOW)
+        self.assertTrue(Alert.objects.exists())
+
+
+class RecordBackupTests(TestCase):
+    def test_records_once_per_key(self):
+        for _ in range(2):
+            call_command("record_backup", "daily/a.dump", "1700000000", stdout=StringIO())
+        record = BackupRecord.objects.get()
+        self.assertEqual(int(record.completed_at.timestamp()), 1700000000)
+
+    def test_rejects_a_future_time(self):
+        with self.assertRaises(CommandError):
+            call_command("record_backup", "daily/a.dump", "99999999999")
+        self.assertFalse(BackupRecord.objects.exists())
 
 
 class ManualActionTests(AlertTestCase):

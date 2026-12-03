@@ -17,7 +17,7 @@ The project demonstrates practical DevOps concepts, including Docker containeriz
 - Paginated log retrieval.
 - Individual event lookup using event IDs.
 - Dashboard displaying log statistics and recent events.
-- Alerting: rules for error rate, missing heartbeats and disk usage, checked every minute by a worker container.
+- Alerting: rules for error rate, missing heartbeats, disk usage and overdue backups, checked every minute by a worker container.
 - Database health monitoring.
 - Simulated payment, authentication, and order services.
 - Automated tests using Django REST Framework.
@@ -457,10 +457,12 @@ LogShift checks alert rules on its own and opens an alert when one is breached. 
 | Error rate | ERROR and CRITICAL events reach a share of all events for a service, over a window, with a minimum event count | High error rate (20% over 5 min, at least 10 events), Elevated error rate (10% over 15 min, at least 20 events) |
 | Missing heartbeat | A service has sent no heartbeat for a number of seconds | Service down (120 s) |
 | Disk usage | The latest disk reading reaches a percentage | Disk filling (85%), Disk almost full (95%) |
+| Backup overdue | No good database backup for a number of hours | Backup overdue (26 h) |
 
 - One open alert per rule and service (or disk); the database enforces this.
 - An alert resolves itself after two clean checks. It can also be acknowledged or resolved by hand, and every change is kept on its timeline.
 - Disk rules ignore readings older than 15 minutes, so stale data neither fires nor resolves an alert.
+- The backup rule does nothing until a first backup is recorded, and waits two hours after the server boots for cron to catch up.
 - Alerts are handled on the Resolve page (`/resolve/`); admins add and edit rules on its Rules tab.
 
 ### The alert worker

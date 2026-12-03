@@ -10,10 +10,29 @@ umask 077
 
 STATE_DIR="${LOGSHIFT_BACKUP_DIR:-$HOME/logshift-backup}"
 DB_CONTAINER="${DB_CONTAINER:-logshift-db}"
+WEB_CONTAINER="${WEB_CONTAINER:-logshift-web}"
 AWS_REGION="${AWS_REGION:-ap-southeast-2}"
 STAMP_FILE="$STATE_DIR/last-success"
 
+# Holds the last backup LogShift was told about.
+RECORDED_FILE="$STATE_DIR/recorded"
+
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }
+
+# Tell LogShift about the last good backup (Backup overdue rule). Failing here
+# never fails the backup; the next hourly run tries again.
+record() {
+    local key
+    [[ -f "$STAMP_FILE" ]] || return 0
+    key=$(cat "$STAMP_FILE")
+    [[ "$key" == "$(cat "$RECORDED_FILE" 2>/dev/null || true)" ]] && return 0
+    if docker exec "$WEB_CONTAINER" python manage.py record_backup \
+        "$key" "$(stat -c %Y "$STAMP_FILE")" > /dev/null; then
+        echo "$key" > "$RECORDED_FILE"
+    else
+        log "WARNING: could not record $key in LogShift; will retry."
+    fi
+}
 
 # shellcheck source=/dev/null
 source "$STATE_DIR/config"
@@ -25,6 +44,7 @@ flock -n 9 || { log "Another backup is running."; exit 0; }
 if [[ "${1:-}" != "--force" && -f "$STAMP_FILE" ]]; then
     AGE=$(( $(date +%s) - $(stat -c %Y "$STAMP_FILE") ))
     if (( AGE < 20 * 3600 )); then
+        record
         exit 0
     fi
 fi
@@ -51,3 +71,4 @@ STORED=$(aws s3api head-object --bucket "$BACKUP_BUCKET" --key "$KEY" \
 
 echo "$KEY" > "$STAMP_FILE"
 log "OK $KEY ($SIZE bytes)"
+record

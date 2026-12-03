@@ -25,13 +25,16 @@ from django.utils import timezone
 from dashboard.models import InfrastructureMetric
 from logs.models import LogEvent, Service
 
-from .models import Alert, AlertEvent, AlertRule, human_seconds
+from .models import Alert, AlertEvent, AlertRule, BackupRecord, human_seconds
 
 CLEAR_AFTER_CHECKS = 2
 ERROR_LEVELS = ["ERROR", "CRITICAL"]
 
 # Disk readings older than this are treated as missing, not as current.
 DISK_METRIC_MAX_AGE = timedelta(minutes=15)
+
+# After the server boots, give the hourly backup cron time to catch up.
+BACKUP_BOOT_GRACE = timedelta(hours=2)
 
 
 @dataclass
@@ -150,10 +153,50 @@ def evaluate_disk_usage(rule, now):
     )]
 
 
+def host_uptime():
+    """Time since the host booted (containers share its kernel), or None."""
+    try:
+        with open("/proc/uptime") as uptime:
+            return timedelta(seconds=float(uptime.read().split()[0]))
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def evaluate_backup_overdue(rule, now):
+    latest = BackupRecord.objects.order_by("-completed_at").first()
+
+    # Nothing recorded: backups aren't set up here (e.g. a dev machine).
+    if latest is None:
+        return None
+
+    hours = max(0.0, (now - latest.completed_at).total_seconds() / 3600)
+    breached = hours >= rule.threshold
+
+    if breached:
+        uptime = host_uptime()
+        if uptime is not None and uptime < BACKUP_BOOT_GRACE:
+            return None
+
+    return [Observation(
+        scope_key="backup",
+        value=round(hours, 1),
+        breached=breached,
+        summary=(
+            f"Last good database backup was {human_seconds(hours * 3600)} ago "
+            f"(threshold {rule.threshold_label})"
+        ),
+        details={
+            "key": latest.key,
+            "completed_at": latest.completed_at.isoformat(),
+        },
+    )]
+
+
 EVALUATORS = {
     AlertRule.KIND_ERROR_RATE: evaluate_error_rate,
     AlertRule.KIND_HEARTBEAT_MISSING: evaluate_heartbeat_missing,
     AlertRule.KIND_DISK_USAGE: evaluate_disk_usage,
+    AlertRule.KIND_BACKUP_OVERDUE: evaluate_backup_overdue,
 }
 
 

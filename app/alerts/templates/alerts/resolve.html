@@ -1396,6 +1396,7 @@
                                 <option value="error_rate">Error rate</option>
                                 <option value="heartbeat_missing">Missing heartbeat</option>
                                 <option value="disk_usage">Disk usage</option>
+                                <option value="backup_overdue">Backup overdue</option>
                             </select>
                         </label>
                         <label>Severity
@@ -1493,13 +1494,15 @@
     function formatValue(value, unit) {
         if (value === null || value === undefined) return "—";
         if (unit === "s") return T.duration(value * 1000);
-        return `${Number(value).toFixed(1).replace(/\.0$/, "")}${unit}`;
+        const number = Number(value).toFixed(1).replace(/\.0$/, "");
+        return unit === "h" ? `${number} h` : `${number}${unit}`;
     }
 
     function scopeLabel(alert) {
         const d = alert.details || {};
         if (d.service_name) return `${d.service_name} · ${d.environment}`;
         if (alert.scope_key === "disk") return "Root filesystem";
+        if (alert.scope_key === "backup") return "Database";
         return alert.scope_key;
     }
 
@@ -1800,10 +1803,14 @@
         loadRules();
     }
 
+    // Rule types that aren't about a service, and what they apply to.
+    const FIXED_SCOPES = { disk_usage: "Root filesystem", backup_overdue: "Database" };
+    const UNIT_NAMES = { s: "seconds", h: "hours", "%": "percent" };
+
     function renderRules(rules) {
         const body = document.getElementById("rules-body");
         body.replaceChildren(...rules.map(rule => {
-            const scope = rule.kind === "disk_usage" ? "Root filesystem" : [rule.service_name || "All services", rule.environment || "all environments"].join(" · ");
+            const scope = FIXED_SCOPES[rule.kind] || [rule.service_name || "All services", rule.environment || "all environments"].join(" · ");
             const extra = rule.kind === "error_rate"
                 ? ` over ${rule.window_minutes} min, at least ${rule.min_events} events` : "";
 
@@ -1813,7 +1820,7 @@
                 min: "0",
                 step: "any",
                 value: String(rule.threshold),
-                "aria-label": `Threshold for ${rule.name} (${rule.unit === "s" ? "seconds" : "percent"})`,
+                "aria-label": `Threshold for ${rule.name} (${UNIT_NAMES[rule.unit]})`,
             });
             threshold.addEventListener("keydown", event => {
                 if (event.key === "Enter") {
@@ -1852,9 +1859,9 @@
     function syncRuleFields() {
         const kind = ruleForm.elements.kind.value;
         document.getElementById("rule-threshold-label").textContent =
-            kind === "heartbeat_missing" ? "Threshold (seconds)" : "Threshold (%)";
+            ({ heartbeat_missing: "Threshold (seconds)", backup_overdue: "Threshold (hours)" })[kind] || "Threshold (%)";
         ruleForm.querySelectorAll("[data-for]").forEach(label => {
-            const shown = label.dataset.for === "rate" ? kind === "error_rate" : kind !== "disk_usage";
+            const shown = label.dataset.for === "rate" ? kind === "error_rate" : !FIXED_SCOPES[kind];
             label.hidden = !shown;
             label.querySelector("input").disabled = !shown;
         });
