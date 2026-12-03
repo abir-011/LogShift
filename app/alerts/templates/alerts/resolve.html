@@ -1803,7 +1803,7 @@
     function renderRules(rules) {
         const body = document.getElementById("rules-body");
         body.replaceChildren(...rules.map(rule => {
-            const scope = [rule.service_name || "All services", rule.environment || "all environments"].join(" · ");
+            const scope = rule.kind === "disk_usage" ? "Root filesystem" : [rule.service_name || "All services", rule.environment || "all environments"].join(" · ");
             const extra = rule.kind === "error_rate"
                 ? ` over ${rule.window_minutes} min, at least ${rule.min_events} events` : "";
 

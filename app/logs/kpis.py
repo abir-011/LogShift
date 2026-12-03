@@ -153,8 +153,9 @@ def compute_kpis(now, window, service=None, environment=None):
     previous = _window_totals(previous_start, start, service, environment)
     series = _window_series(start, now, service, environment)
 
-    rate = round(current["total"] / minutes, 2)
-    previous_rate = round(previous["total"] / minutes, 2)
+    # Enough digits for a few events a week; the page picks the unit.
+    rate = round(current["total"] / minutes, 6)
+    previous_rate = round(previous["total"] / minutes, 6)
 
     error_rate = _percent(current["errors"], current["total"])
     previous_error_rate = _percent(previous["errors"], previous["total"])
@@ -179,7 +180,7 @@ def compute_kpis(now, window, service=None, environment=None):
             "events_per_minute": rate,
             "total": current["total"],
             "previous_events_per_minute": previous_rate,
-            "change_pct": _change_pct(rate, previous_rate),
+            "change_pct": _change_pct(current["total"], previous["total"]),
             "series": series["traffic"],
         },
         "latency_p95": {

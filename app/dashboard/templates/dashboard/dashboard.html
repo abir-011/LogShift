@@ -528,7 +528,7 @@
             vector-effect: non-scaling-stroke;
         }
 
-        .stat-spark circle { fill: currentColor; }
+        .stat-spark .spark-dot { stroke-width: 5; }
 
         .stat-spark .spark-base {
             stroke: currentColor;
@@ -1312,6 +1312,10 @@
             font-size: 10px;
             letter-spacing: 0.8px;
             text-transform: uppercase;
+        }
+
+        .log-detail-field .level-badge {
+            justify-self: start;
         }
 
         .log-detail-field p {
@@ -2441,10 +2445,9 @@
         svg.appendChild(path);
 
         if (last) {
-            const dot = document.createElementNS(ns, "circle");
-            dot.setAttribute("cx", last[0]);
-            dot.setAttribute("cy", last[1].toFixed(2));
-            dot.setAttribute("r", "1.8");
+            const dot = document.createElementNS(ns, "path");
+            dot.setAttribute("class", "spark-dot");
+            dot.setAttribute("d", `M${last[0]} ${last[1].toFixed(2)}h0.001`);
             svg.appendChild(dot);
         }
     }
@@ -2468,10 +2471,14 @@
         // Low-volume scopes read better per hour than as 0.01/min.
         if (perMinute > 0 && perMinute < 1) {
             const perHour = perMinute * 60;
+            if (perHour < 1) {
+                const perDay = perHour * 24;
+                return { value: perDay.toFixed(perDay < 10 ? 1 : 0), unit: "/day" };
+            }
             return { value: perHour.toFixed(perHour < 10 ? 1 : 0), unit: "/hr" };
         }
         return {
-            value: perMinute >= 100 ? Math.round(perMinute).toLocaleString() : String(perMinute),
+            value: perMinute >= 100 ? Math.round(perMinute).toLocaleString() : String(Number(perMinute.toFixed(1))),
             unit: "/min",
         };
     }
@@ -3062,25 +3069,26 @@
 
         card.dataset.state = summary.critical > 0
             ? "critical"
-            : summary.warning > 0 ? "warning" : "ok";
+            : summary.open > 0 ? "warning" : "ok";
 
         const value = document.getElementById("kpi-alerts");
-        value.textContent = String(summary.firing);
+        value.textContent = String(summary.open);
         const unit = document.createElement("span");
         unit.className = "stat-unit";
-        unit.textContent = "firing";
+        unit.textContent = "open";
         value.appendChild(unit);
 
         const parts = [];
         if (summary.critical) parts.push(`${summary.critical} critical`);
         if (summary.warning) parts.push(`${summary.warning} warning`);
+        if (!parts.length && summary.open) parts.push("All acknowledged");
         const delta = document.getElementById("kpi-alerts-delta");
         delta.textContent = parts.join(" · ");
-        delta.className = `stat-delta ${summary.critical ? "bad" : summary.warning ? "notable" : ""}`.trim();
+        delta.className = `stat-delta ${summary.critical ? "bad" : summary.open ? "notable" : ""}`.trim();
 
-        let context = summary.acknowledged
-            ? `${summary.acknowledged} acknowledged`
-            : summary.firing ? "Not acknowledged yet" : "All rules passing";
+        let context = summary.open
+            ? `${summary.firing} firing · ${summary.acknowledged} acknowledged`
+            : "All rules passing";
         if (!summary.worker.healthy) {
             context = "Alert checks aren't running";
         }

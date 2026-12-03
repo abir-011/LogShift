@@ -1013,6 +1013,14 @@ class GoldenSignalKpiTests(APITestCase):
         self.assertEqual(traffic["change_pct"], 100.0)
         self.assertEqual(sum(traffic["series"]), 60)
 
+    def test_slow_rates_are_not_rounded_to_zero(self):
+        for _ in range(45):
+            self.log(60)
+
+        traffic = compute_kpis(self.now, timedelta(days=7))["traffic"]
+
+        self.assertAlmostEqual(traffic["events_per_minute"] * 1440 * 7, 45, places=1)
+
     def test_events_outside_both_windows_are_ignored(self):
         self.log(200)
         self.log(-5)  # in the future

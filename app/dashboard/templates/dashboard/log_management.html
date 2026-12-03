@@ -920,12 +920,12 @@
 
                 <div class="filter-grid">
                     <label class="field">
-                        <span class="field-label">Start time (UTC)</span>
+                        <span class="field-label">Start time <span data-zone>(local)</span></span>
                         <input id="start-time-filter" type="datetime-local">
                     </label>
 
                     <label class="field">
-                        <span class="field-label">End time (UTC)</span>
+                        <span class="field-label">End time <span data-zone>(local)</span></span>
                         <input id="end-time-filter" type="datetime-local">
                     </label>
 
@@ -1095,6 +1095,18 @@
         }
 
 
+        // datetime-local has no zone: new Date() reads it as local time, the
+        // zone the log cards are shown in, and the API gets the exact instant.
+        function localInputToUtc(value) {
+            return new Date(value).toISOString();
+        }
+
+        function formatFilter(key, value) {
+            return key === "start_time" || key === "end_time"
+                ? LogShiftTime.preciseWithZone(value, { ms: false })
+                : value;
+        }
+
         function filters() {
             const params = new URLSearchParams();
 
@@ -1106,11 +1118,11 @@
 
 
             if (startTime) {
-                params.set("start_time", `${startTime}:00Z`);
+                params.set("start_time", localInputToUtc(startTime));
             }
 
             if (endTime) {
-                params.set("end_time", `${endTime}:00Z`);
+                params.set("end_time", localInputToUtc(endTime));
             }
 
             if (serviceName) params.set("service_name", serviceName);
@@ -1122,8 +1134,8 @@
 
         function criteriaText(criteria) {
             const labels = {
-                start_time: "Start time (UTC)",
-                end_time: "End time (UTC)",
+                start_time: "Start time",
+                end_time: "End time",
                 service_name: "Service",
                 level: "Severity",
                 environment: "Environment"
@@ -1131,15 +1143,7 @@
 
             return Object.entries(criteria)
                 .map(([key, value]) => {
-                    let displayValue = value;
-
-                    if (key === "start_time" || key === "end_time") {
-                        displayValue = new Date(value).toLocaleString("en-GB", {
-                            timeZone: "UTC",
-                            dateStyle: "medium",
-                            timeStyle: "short"
-                        }) + " UTC";
-                    }
+                    const displayValue = formatFilter(key, value);
 
                     return `
                         <div class="criteria-item">
@@ -1236,7 +1240,7 @@
                     const performedAt = LogShiftTime.preciseWithZone(audit.performed_at, { ms: false });
 
                     const criteria = Object.entries(audit.filters)
-                        .map(([key, value]) => `${escapeHtml(key)}: ${escapeHtml(value)}`)
+                        .map(([key, value]) => `${escapeHtml(key)}: ${escapeHtml(formatFilter(key, value))}`)
                         .join(" · ") || "No filters recorded";
 
                     return `
@@ -1346,6 +1350,9 @@
         ).forEach(element => element.addEventListener("change", invalidatePreview));
         confirmation.addEventListener("change", updateDeleteState);
         deleteButton.addEventListener("click", deleteLogs);
+        document.querySelectorAll("[data-zone]").forEach(node => {
+            node.textContent = `(${LogShiftTime.tzLabel()})`;
+        });
         loadSummary();
         loadServices();
         loadDeletionHistory();
