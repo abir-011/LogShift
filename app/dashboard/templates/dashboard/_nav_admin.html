@@ -1,0 +1,21 @@
+{% if is_admin_or_above %}
+<div class="nav-label">ADMINISTRATION</div>
+<nav class="product-nav" aria-label="Administration">
+    <a href="/administration/logs/" class="nav-item{% if active == 'logs' %} active{% endif %}"{% if active == 'logs' %} aria-current="page"{% endif %} data-nav="log-management">
+        <span class="nav-icon" aria-hidden="true">⌘</span>
+        <span class="nav-copy">
+            <span class="nav-title">Log Management</span>
+            <span class="nav-description">Review storage and delete logs</span>
+        </span>
+    </a>
+    {% if can_manage_users %}
+    <a href="/administration/users/" class="nav-item{% if active == 'users' %} active{% endif %}"{% if active == 'users' %} aria-current="page"{% endif %} data-nav="users">
+        <span class="nav-icon" aria-hidden="true">◎</span>
+        <span class="nav-copy">
+            <span class="nav-title">Users</span>
+            <span class="nav-description">Accounts and roles</span>
+        </span>
+    </a>
+    {% endif %}
+</nav>
+{% endif %}

@@ -461,7 +461,7 @@ LogShift checks alert rules on its own and opens an alert when one is breached. 
 - One open alert per rule and service (or disk); the database enforces this.
 - An alert resolves itself after two clean checks. It can also be acknowledged or resolved by hand, and every change is kept on its timeline.
 - Disk rules ignore readings older than 15 minutes, so stale data neither fires nor resolves an alert.
-- Rules and alerts are managed in Django admin under **Alerts** until the Resolve page is built.
+- Alerts are handled on the Resolve page (`/resolve/`); admins add and edit rules on its Rules tab.
 
 ### The alert worker
 
@@ -474,6 +474,16 @@ docker compose exec web python manage.py alert_worker_health
 ```
 
 `deploy.sh` moves the worker to the new image together with `web`, and back again on rollback.
+
+## Users and Roles
+
+| | Viewer | Admin | Superadmin |
+|---|---|---|---|
+| Dashboards, logs and alerts; acknowledge, resolve and comment | Yes | Yes | Yes |
+| Log Management, alert rules | No | Yes | Yes |
+| Users and roles, Django admin | No | No | Yes |
+
+Superadmins manage accounts at `/administration/users/`. Every change is audited, accounts are deactivated rather than deleted, and the last active superadmin can't be removed. Users are not editable in Django admin. Create the first superadmin with `python manage.py createsuperuser`.
 
 ## Automated Testing
 

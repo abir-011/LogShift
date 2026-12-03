@@ -854,10 +854,7 @@
                 <a href="/#logs-section" class="nav-item"><span class="nav-icon" aria-hidden="true">⌕</span><span class="nav-copy"><span class="nav-title">Investigate</span><span class="nav-description">Explore and analyse logs</span></span></a>
             {% include "dashboard/_nav_resolve.html" %}
             </nav>
-            <div class="nav-label">Administration</div>
-            <nav class="product-nav" aria-label="Administration">
-                <a href="/administration/logs/" class="nav-item active" aria-current="page"><span class="nav-icon" aria-hidden="true">⌘</span><span class="nav-copy"><span class="nav-title">Log Management</span><span class="nav-description">Review storage and delete logs</span></span></a>
-            </nav>
+            {% include "dashboard/_nav_admin.html" with active="logs" %}
             {% include "dashboard/_profile_chip.html" %}
 
         <form method="post" action="{% url 'logout' %}" class="logout-form">

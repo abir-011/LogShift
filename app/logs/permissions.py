@@ -1,16 +1,12 @@
 from rest_framework.permissions import BasePermission
 
+from accounts.roles import is_admin_or_above
+
 
 def can_manage_logs(user):
     """Return whether a user may access destructive log management."""
 
-    return bool(
-        user
-        and user.is_authenticated
-        and user.is_active
-        and user.is_staff
-        and user.has_perm("logs.delete_logevent")
-    )
+    return is_admin_or_above(user)
 
 
 class CanManageLogs(BasePermission):

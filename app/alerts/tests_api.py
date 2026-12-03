@@ -1,10 +1,11 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
+
+from accounts.roles import ADMIN, set_role
 
 from .models import Alert, AlertEvent, AlertRule, AlertWorkerStatus
 
@@ -14,10 +15,8 @@ class AlertAPITestCase(APITestCase):
         AlertRule.objects.all().delete()
         users = get_user_model()
         self.viewer = users.objects.create_user(username="viewer", password="pw")
-        self.manager = users.objects.create_user(username="manager", password="pw", is_staff=True)
-        self.manager.user_permissions.add(
-            Permission.objects.get(codename="change_alertrule")
-        )
+        self.manager = users.objects.create_user(username="manager", password="pw")
+        set_role(self.manager, ADMIN)
         self.client.force_login(self.viewer)
 
         self.rule = AlertRule.objects.create(
@@ -244,3 +243,30 @@ class ResolvePageTests(AlertAPITestCase):
 
     def test_overview_has_open_alerts_card(self):
         self.assertContains(self.client.get("/"), 'data-kpi="alerts"')
+
+
+class AlertRuleCreateTests(AlertAPITestCase):
+    def create(self, **data):
+        values = {"kind": "error_rate", "name": "New", "severity": "warning", "threshold": 5, **data}
+        return self.client.post("/api/v1/alert-rules/", values, format="json")
+
+    def test_viewer_cannot_create(self):
+        self.assertEqual(self.create().status_code, 403)
+
+    def test_manager_creates_and_edits(self):
+        self.client.force_login(self.manager)
+        response = self.create(service_name="auth-service", window_minutes=30, min_events=3)
+        self.assertEqual(response.status_code, 201)
+        rule = AlertRule.objects.get(name="New")
+        self.assertEqual(rule.created_by, self.manager)
+        self.assertEqual((rule.service_name, rule.window_minutes), ("auth-service", 30))
+        self.assertEqual(self.client.patch(
+            f"/api/v1/alert-rules/{rule.id}/", {"window_minutes": 10}, format="json").status_code, 200)
+
+    def test_bad_rules_are_rejected(self):
+        self.client.force_login(self.manager)
+        for data in [{"kind": "nope"}, {"kind": ["error_rate"]}, {"name": ""}, {"threshold": 0},
+                     {"threshold": None}, {"severity": "huge"}, {"window_minutes": 0},
+                     {"window_minutes": 999999}, {"min_events": -1}, {"created_by": 1}]:
+            with self.subTest(data=data):
+                self.assertEqual(self.create(**data).status_code, 400)

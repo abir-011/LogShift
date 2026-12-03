@@ -1241,6 +1241,19 @@
             font-size: 13px;
         }
 
+
+        .form-panel { margin-bottom: 16px; padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+        .form-panel[hidden] { display: none; }
+        .form-panel h2 { margin: 0 0 14px; font-size: 16px; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+        .form-grid label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
+        .form-grid label[hidden] { display: none; }
+        .form-grid input, .form-grid select { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--input); color: var(--text); font: inherit; font-size: 13px; }
+        .form-actions { display: flex; gap: 8px; margin-top: 14px; }
+        .panel-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+        .table-scroll { overflow-x: auto; }
+        .data-table .button { min-height: 32px; padding: 5px 10px; font-size: 12px; }
+
         .rule-note {
             margin: 12px 0 0;
             color: var(--muted);
@@ -1281,12 +1294,7 @@
                 <a href="/#logs-section" class="nav-item"><span class="nav-icon" aria-hidden="true">⌕</span><span class="nav-copy"><span class="nav-title">Investigate</span><span class="nav-description">Explore and analyse logs</span></span></a>
             {% include "dashboard/_nav_resolve.html" with active=True %}
             </nav>
-            {% if user.is_staff and perms.logs.delete_logevent %}
-            <div class="nav-label">Administration</div>
-            <nav class="product-nav" aria-label="Administration">
-                <a href="/administration/logs/" class="nav-item"><span class="nav-icon" aria-hidden="true">⌘</span><span class="nav-copy"><span class="nav-title">Log Management</span><span class="nav-description">Review storage and delete logs</span></span></a>
-            </nav>
-            {% endif %}
+        {% include "dashboard/_nav_admin.html" %}
             {% include "dashboard/_profile_chip.html" %}
 
         <form method="post" action="{% url 'logout' %}" class="logout-form">
@@ -1378,6 +1386,33 @@
 
             {% if can_manage_alerts %}
             <section id="panel-rules" role="tabpanel" aria-labelledby="tab-rules" hidden>
+                <div class="panel-toolbar"><button class="button" type="button" id="rule-add">Add rule</button></div>
+                <form class="form-panel" id="rule-form" hidden>
+                    <h2 id="rule-form-title">Add rule</h2>
+                    <div class="form-grid">
+                        <label>Name<input name="name" required maxlength="120"></label>
+                        <label>Type
+                            <select name="kind">
+                                <option value="error_rate">Error rate</option>
+                                <option value="heartbeat_missing">Missing heartbeat</option>
+                                <option value="disk_usage">Disk usage</option>
+                            </select>
+                        </label>
+                        <label>Severity
+                            <select name="severity"><option value="warning">Warning</option><option value="critical">Critical</option></select>
+                        </label>
+                        <label><span id="rule-threshold-label">Threshold (%)</span><input name="threshold" type="number" min="0" step="any" required></label>
+                        <label data-for="service">Service (blank for all)<input name="service_name" maxlength="150"></label>
+                        <label data-for="service">Environment (blank for all)<input name="environment" maxlength="50"></label>
+                        <label data-for="rate">Window (minutes)<input name="window_minutes" type="number" min="1" max="1440" step="1" required></label>
+                        <label data-for="rate">Minimum events<input name="min_events" type="number" min="0" step="1" required></label>
+                    </div>
+                    <div class="form-actions">
+                        <button class="button" type="submit">Save rule</button>
+                        <button class="button secondary" type="button" id="rule-cancel">Cancel</button>
+                    </div>
+                </form>
+                <p class="action-message" id="rules-message" role="status"></p>
                 <div class="panel" style="padding: 0; overflow: hidden;">
                     <table class="data-table">
                         <thead>
@@ -1389,15 +1424,15 @@
                                 <th>Threshold</th>
                                 <th>Open</th>
                                 <th>Enabled</th>
+                                <th></th>
                             </tr>
                         </thead>
                         <tbody id="rules-body">
-                            <tr><td colspan="7" class="muted">Loading…</td></tr>
+                            <tr><td colspan="8" class="muted">Loading…</td></tr>
                         </tbody>
                     </table>
                 </div>
-                <p class="action-message" id="rules-message" role="status"></p>
-                <p class="rule-note">Change a threshold and press Enter to save. To add a rule or change its window or service, use <a href="/admin/alerts/alertrule/">Django admin</a>.</p>
+                <p class="rule-note">Changes apply from the next check. Disable a rule to stop it; its history is kept.</p>
             </section>
             {% endif %}
         </main>
@@ -1745,7 +1780,7 @@
             const data = await api("/api/v1/alert-rules/");
             renderRules(data.rules);
         } catch (error) {
-            body.replaceChildren(el("tr", {}, el("td", { colspan: "7", class: "muted", text: "Couldn't load rules." })));
+            body.replaceChildren(el("tr", {}, el("td", { colspan: "8", class: "muted", text: "Couldn't load rules." })));
         }
     }
 
@@ -1805,8 +1840,62 @@
                 el("td", {}, el("span", { class: `severity-pill ${rule.severity}`, text: rule.severity })),
                 el("td", {}, threshold, el("span", { class: "muted mono", text: ` ${rule.unit}${extra}` })),
                 el("td", { class: "mono", text: String(rule.open_alerts ?? 0) }),
-                el("td", {}, toggle));
+                el("td", {}, toggle),
+                el("td", {}, el("button", { class: "button secondary", type: "button", "aria-label": `Edit ${rule.name}`, onclick: () => openRuleForm(rule) }, "Edit")));
         }));
+    }
+
+    let editingRule = null;
+    const ruleForm = document.getElementById("rule-form");
+
+    // Only show the fields that mean something for this rule type.
+    function syncRuleFields() {
+        const kind = ruleForm.elements.kind.value;
+        document.getElementById("rule-threshold-label").textContent =
+            kind === "heartbeat_missing" ? "Threshold (seconds)" : "Threshold (%)";
+        ruleForm.querySelectorAll("[data-for]").forEach(label => {
+            const shown = label.dataset.for === "rate" ? kind === "error_rate" : kind !== "disk_usage";
+            label.hidden = !shown;
+            label.querySelector("input").disabled = !shown;
+        });
+    }
+
+    function openRuleForm(rule) {
+        editingRule = rule;
+        const values = rule || { name: "", kind: "error_rate", severity: "warning", threshold: "", service_name: "", environment: "", window_minutes: 5, min_events: 10 };
+        ["name", "kind", "severity", "threshold", "service_name", "environment", "window_minutes", "min_events"]
+            .forEach(field => { ruleForm.elements[field].value = values[field]; });
+        ruleForm.elements.kind.disabled = Boolean(rule);
+        document.getElementById("rule-form-title").textContent = rule ? `Edit “${rule.name}”` : "Add rule";
+        document.getElementById("rules-message").textContent = "";
+        syncRuleFields();
+        ruleForm.hidden = false;
+        ruleForm.elements.name.focus();
+    }
+
+    if (ruleForm) {
+        document.getElementById("rule-add").addEventListener("click", () => openRuleForm(null));
+        document.getElementById("rule-cancel").addEventListener("click", () => { ruleForm.hidden = true; });
+        ruleForm.elements.kind.addEventListener("change", syncRuleFields);
+        ruleForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            const rule = editingRule;
+            const body = {};
+            ["name", "severity", "service_name", "environment", "threshold", "window_minutes", "min_events"].forEach(field => {
+                const input = ruleForm.elements[field];
+                if (!input.disabled) body[field] = input.type === "number" ? Number(input.value) : input.value;
+            });
+            if (!rule) body.kind = ruleForm.elements.kind.value;
+            try {
+                const saved = await api(rule ? `/api/v1/alert-rules/${rule.id}/` : "/api/v1/alert-rules/",
+                    { method: rule ? "PATCH" : "POST", body: JSON.stringify(body) });
+                ruleForm.hidden = true;
+                rulesMessage(`Saved “${saved.name}”. It applies from the next check.`, true);
+                loadRules();
+            } catch (error) {
+                rulesMessage(`Couldn't save: ${error.message}`, false);
+            }
+        });
     }
 
     // ---- Tabs and refresh ----

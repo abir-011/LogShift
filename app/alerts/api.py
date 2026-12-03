@@ -3,8 +3,7 @@ JSON API for the Resolve page.
 
 Any signed-in user can view alerts and acknowledge, resolve or comment on
 them; every action is recorded on the alert's timeline. Viewing and editing
-rules needs can_manage_alerts (staff with the alerts.change_alertrule
-permission).
+rules needs the Admin or Superadmin role.
 """
 
 from django.core.exceptions import ValidationError
@@ -17,18 +16,14 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.roles import is_admin_or_above
+
 from . import engine
 from .models import Alert, AlertRule, AlertWorkerStatus
 
 
 def can_manage_alerts(user):
-    return bool(
-        user
-        and user.is_authenticated
-        and user.is_active
-        and user.is_staff
-        and user.has_perm("alerts.change_alertrule")
-    )
+    return is_admin_or_above(user)
 
 
 class CanManageAlerts(BasePermission):
@@ -229,6 +224,49 @@ class AlertActionView(AlertAPIView):
 
 # --- Rules -----------------------------------------------------------------
 
+EDITABLE_RULE_FIELDS = {
+    "name": str,
+    "enabled": bool,
+    "severity": str,
+    "service_name": str,
+    "environment": str,
+    "threshold": (int, float),
+    "window_minutes": int,
+    "min_events": int,
+}
+
+
+def save_rule(rule, data, success_status=status.HTTP_200_OK):
+    unknown = set(data) - set(EDITABLE_RULE_FIELDS)
+    if unknown:
+        return Response(
+            {"error": f"These fields can't be changed: {', '.join(sorted(unknown))}."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    for field, expected in EDITABLE_RULE_FIELDS.items():
+        if field not in data:
+            continue
+        value = data[field]
+        # bool is an int in Python; don't accept True as a threshold.
+        if isinstance(value, bool) and expected is not bool:
+            return Response({"error": f"{field} has the wrong type."}, status=400)
+        if not isinstance(value, expected):
+            return Response({"error": f"{field} has the wrong type."}, status=400)
+        setattr(rule, field, value.strip() if isinstance(value, str) else value)
+
+    try:
+        rule.full_clean(exclude=["created_by"])
+    except ValidationError as error:
+        return Response(
+            {"error": "; ".join(f"{k}: {' '.join(v)}" for k, v in error.message_dict.items())},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    rule.save()
+    return Response(serialize_rule(rule), status=success_status)
+
+
 class AlertRuleListView(AlertAPIView):
     permission_classes = [IsAuthenticated, CanManageAlerts]
 
@@ -242,50 +280,20 @@ class AlertRuleListView(AlertAPIView):
         )
         return Response({"rules": [serialize_rule(r) for r in rules]})
 
+    def post(self, request):
+        data = request.data if isinstance(request.data, dict) else {}
+        kind = data.get("kind")
+        if not isinstance(kind, str) or kind not in dict(AlertRule.KIND_CHOICES):
+            return Response({"error": "Choose a rule type."}, status=400)
+        rule = AlertRule(kind=kind, created_by=request.user)
+        changes = {k: v for k, v in data.items() if k != "kind"}
+        return save_rule(rule, changes, status.HTTP_201_CREATED)
+
 
 class AlertRuleDetailView(AlertAPIView):
     permission_classes = [IsAuthenticated, CanManageAlerts]
 
-    EDITABLE = {
-        "name": str,
-        "enabled": bool,
-        "severity": str,
-        "service_name": str,
-        "environment": str,
-        "threshold": (int, float),
-        "window_minutes": int,
-        "min_events": int,
-    }
-
     def patch(self, request, rule_id):
         rule = get_object_or_404(AlertRule, pk=rule_id)
         data = request.data if isinstance(request.data, dict) else {}
-
-        unknown = set(data) - set(self.EDITABLE)
-        if unknown:
-            return Response(
-                {"error": f"These fields can't be changed: {', '.join(sorted(unknown))}."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        for field, expected in self.EDITABLE.items():
-            if field not in data:
-                continue
-            value = data[field]
-            # bool is an int in Python; don't accept True as a threshold.
-            if isinstance(value, bool) and expected is not bool:
-                return Response({"error": f"{field} has the wrong type."}, status=400)
-            if not isinstance(value, expected):
-                return Response({"error": f"{field} has the wrong type."}, status=400)
-            setattr(rule, field, value.strip() if isinstance(value, str) else value)
-
-        try:
-            rule.full_clean(exclude=["created_by"])
-        except ValidationError as error:
-            return Response(
-                {"error": "; ".join(f"{k}: {' '.join(v)}" for k, v in error.message_dict.items())},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        rule.save()
-        return Response(serialize_rule(rule))
+        return save_rule(rule, data)

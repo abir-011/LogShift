@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from accounts.roles import ADMIN, set_role
 from django.core.cache import cache
 from django.db import IntegrityError
 from django.test import override_settings
@@ -437,17 +437,13 @@ class LogManagementTests(APITestCase):
             password="test-password",
             is_staff=True,
         )
-        self.manager.user_permissions.add(
-            Permission.objects.get(codename="delete_logevent")
-        )
+        set_role(self.manager, ADMIN)
         self.other_manager = user_model.objects.create_user(
             username="other-log-manager",
             password="test-password",
             is_staff=True,
         )
-        self.other_manager.user_permissions.add(
-            Permission.objects.get(codename="delete_logevent")
-        )
+        set_role(self.other_manager, ADMIN)
         self.superuser = user_model.objects.create_superuser(
             username="superuser",
             password="test-password",

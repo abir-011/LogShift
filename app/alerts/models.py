@@ -101,8 +101,8 @@ class AlertRule(models.Model):
         if self.kind in (self.KIND_ERROR_RATE, self.KIND_DISK_USAGE) and self.threshold > 100:
             raise ValidationError({"threshold": "A percentage can't be above 100."})
 
-        if self.kind == self.KIND_ERROR_RATE and not self.window_minutes:
-            raise ValidationError({"window_minutes": "Window must be at least 1 minute."})
+        if self.kind == self.KIND_ERROR_RATE and not 1 <= (self.window_minutes or 0) <= 1440:
+            raise ValidationError({"window_minutes": "Window must be 1 to 1440 minutes."})
 
     @property
     def threshold_label(self):

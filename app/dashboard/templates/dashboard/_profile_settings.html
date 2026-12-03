@@ -14,7 +14,7 @@
             <div class="account-row">
                 <span class="profile-avatar" aria-hidden="true">{{ user.get_username|slice:":1" }}</span>
                 <div class="account-meta">
-                    <strong>{{ user.get_username }}{% if user.is_staff %}<span class="role-pill">STAFF</span>{% endif %}</strong>
+                    <strong>{{ user.get_username }}{% if role_label %}<span class="role-pill">{{ role_label|upper }}</span>{% endif %}</strong>
                     {% if user.email %}<span>{{ user.email }}</span>{% endif %}
                 </div>
             </div>
