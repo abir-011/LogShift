@@ -10,6 +10,7 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .lockout import unlock
 from .models import UserAudit
 from .roles import ROLE_LABELS, SUPERADMIN, can_manage_users, set_role, stored_role
 
@@ -182,6 +183,7 @@ class UserPasswordView(UserAPIView):
         with transaction.atomic():
             user.set_password(data["password"])
             user.save(update_fields=["password"])
+            unlock(user)
             audit(request, user, "password_reset")
         # A new password signs the person out everywhere, except here for
         # someone changing their own.

@@ -6,6 +6,9 @@ from django.core.management.base import BaseCommand
 from django.db import close_old_connections, connection
 
 from alerts.worker import run_check
+from logs.retention import run_retention
+
+RETENTION_EVERY_SECONDS = 24 * 60 * 60
 
 
 class Command(BaseCommand):
@@ -41,6 +44,7 @@ class Command(BaseCommand):
 
         self.stdout.write(f"Alert worker started; checking every {interval} s.")
         runs = 0
+        self.next_retention = 0
 
         while not self.stopping:
             started = time.monotonic()
@@ -61,6 +65,8 @@ class Command(BaseCommand):
                     for alert in result.resolved:
                         self.stdout.write(f"RESOLVED  {alert.title} ({alert.scope_key})")
 
+            self.apply_retention()
+
             runs += 1
             if max_runs and runs >= max_runs:
                 break
@@ -71,3 +77,18 @@ class Command(BaseCommand):
                 time.sleep(min(1, deadline - time.monotonic()))
 
         self.stdout.write("Alert worker stopped.")
+
+    def apply_retention(self):
+        """Daily; a failure must never stop alert checks."""
+        if time.monotonic() < self.next_retention:
+            return
+        try:
+            deleted, more = run_retention()
+        except Exception as error:
+            self.stderr.write(f"Log retention failed, retrying in an hour: {error}")
+            connection.close()
+            self.next_retention = time.monotonic() + 3600
+            return
+        if deleted:
+            self.stdout.write(f"RETENTION deleted {deleted} expired logs.")
+        self.next_retention = time.monotonic() + (0 if more else RETENTION_EVERY_SECONDS)

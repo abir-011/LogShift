@@ -8,6 +8,7 @@ class AccountsConfig(AppConfig):
     def ready(self):
         from django.contrib import admin
 
+        from . import lockout  # noqa: F401  (connects its signals)
         from .roles import can_manage_users
 
         # Django admin is for superadmins only; being "staff" isn't enough.

@@ -97,6 +97,7 @@ class LogDeletionAudit(models.Model):
     """A durable record of a completed log-management deletion."""
 
     SOURCE_MANUAL = "manual"
+    SOURCE_RETENTION = "retention"
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,

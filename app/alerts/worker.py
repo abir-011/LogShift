@@ -24,10 +24,10 @@ ADVISORY_LOCK_KEY = 0x4C53414C
 
 
 @contextmanager
-def advisory_lock():
-    """Yield True if this process holds the alert-check lock, else False."""
+def advisory_lock(key=ADVISORY_LOCK_KEY):
+    """Yield True if this process holds the lock, else False."""
     with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_try_advisory_lock(%s)", [ADVISORY_LOCK_KEY])
+        cursor.execute("SELECT pg_try_advisory_lock(%s)", [key])
         acquired = cursor.fetchone()[0]
 
     try:
@@ -35,7 +35,7 @@ def advisory_lock():
     finally:
         if acquired:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT pg_advisory_unlock(%s)", [ADVISORY_LOCK_KEY])
+                cursor.execute("SELECT pg_advisory_unlock(%s)", [key])
 
 
 def run_check(interval_seconds=None):

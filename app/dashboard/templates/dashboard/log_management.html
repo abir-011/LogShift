@@ -913,6 +913,7 @@
             <section class="panel">
                 <div class="panel-heading"><div><p class="section-kicker">Growth</p><h2>Historical growth</h2></div></div>
                 <p class="growth-note">Historical database-size data is not available yet.</p>
+                <p class="growth-note" id="retention-note"></p>
             </section>
 
             <section class="panel" aria-labelledby="deletion-heading">
@@ -1160,6 +1161,9 @@
                 const data = await responseData(await fetch("/api/v1/admin/logs/summary/"));
                 document.getElementById("total-logs").textContent = formatNumber(data.total_logs);
                 document.getElementById("oldest-log").textContent = formatTimestamp(data.oldest_log);
+                document.getElementById("retention-note").textContent = data.retention_days > 0
+                    ? `Logs older than ${data.retention_days} days are deleted automatically every day. Each run is listed in the deletion history.`
+                    : "Automatic log deletion is off.";
                 document.getElementById("newest-log").textContent = formatTimestamp(data.newest_log);
                 document.getElementById("log-storage-size").textContent =
                     data.log_storage_size_available

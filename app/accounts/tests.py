@@ -1,12 +1,15 @@
+from datetime import timedelta
 from importlib import import_module
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
-from .models import UserAudit
+from .lockout import unlock
+from .models import LoginFailure, UserAudit
 from .roles import ADMIN, SUPERADMIN, VIEWER, get_role, set_role, stored_role
 
 User = get_user_model()
@@ -181,3 +184,82 @@ class MappingTests(TestCase):
         self.assertEqual(get_role(keeper), ADMIN)
         self.assertEqual(get_role(plain), VIEWER)
         self.assertEqual(get_role(not_staff), VIEWER)
+
+
+class LockoutTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("person", password=PASSWORD)
+
+    def login(self, password="wrong", username="person", ip="203.0.113.5", url="/login/", **extra):
+        return self.client.post(url, {"username": username, "password": password}, REMOTE_ADDR=ip, **extra)
+
+    def fail(self, times=5, **kwargs):
+        for _ in range(times):
+            response = self.login(**kwargs)
+        return response
+
+    def test_locks_after_five_failures_even_with_the_right_password(self):
+        self.assertNotContains(self.fail(), "Too many failed attempts")
+        response = self.login(PASSWORD)
+        self.assertContains(response, "Too many failed attempts")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_username_case_does_not_dodge_the_lock(self):
+        self.fail(3)
+        self.fail(2, username="PERSON")
+        self.assertContains(self.login(PASSWORD), "Too many failed attempts")
+
+    def test_other_addresses_are_not_locked(self):
+        self.fail()
+        self.assertEqual(self.login(PASSWORD, ip="198.51.100.9").status_code, 302)
+
+    def test_lock_ends_and_is_not_extended_by_trying(self):
+        self.fail()
+        self.fail(10)
+        self.assertEqual(LoginFailure.objects.count(), 5)
+        LoginFailure.objects.update(at=timezone.now() - timedelta(minutes=16))
+        self.assertEqual(self.login(PASSWORD).status_code, 302)
+
+    def test_success_clears_failures(self):
+        self.fail(4)
+        self.login(PASSWORD)
+        self.assertFalse(LoginFailure.objects.exists())
+
+    def test_one_address_trying_many_usernames_is_locked(self):
+        for i in range(30):
+            self.login(username=f"guess{i}")
+        self.assertContains(self.login(PASSWORD), "Too many failed attempts")
+
+    def test_django_admin_login_is_covered(self):
+        root = User.objects.create_superuser("root", password=PASSWORD)
+        self.fail(username="root", url="/admin/login/")
+        self.assertEqual(self.login(PASSWORD, "root", url="/admin/login/").status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertTrue(root.is_active)
+
+    @override_settings(HTTPS_ENABLED=True)
+    def test_behind_caddy_the_last_forwarded_address_counts(self):
+        for i in range(5):
+            self.login(HTTP_X_FORWARDED_FOR=f"10.0.0.{i}, 203.0.113.77")
+        self.assertEqual(
+            set(LoginFailure.objects.values_list("address", flat=True)), {"203.0.113.77"}
+        )
+
+    def test_forwarded_header_is_ignored_without_a_proxy(self):
+        for i in range(5):
+            self.login(HTTP_X_FORWARDED_FOR=f"10.0.0.{i}")
+        self.assertContains(self.login(PASSWORD), "Too many failed attempts")
+
+    def test_ipv6_is_grouped_by_network(self):
+        for i in range(5):
+            self.login(ip=f"2001:db8::{i}")
+        self.assertContains(self.login(PASSWORD, ip="2001:db8::99"), "Too many failed attempts")
+
+    def test_password_reset_unlocks(self):
+        self.fail()
+        unlock(self.user)
+        self.assertEqual(self.login(PASSWORD).status_code, 302)
+
+    def test_typed_usernames_are_not_stored(self):
+        self.login(username="oops-my-password")
+        self.assertNotIn("oops", str(list(LoginFailure.objects.values())))

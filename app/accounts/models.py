@@ -32,3 +32,15 @@ class UserAudit(models.Model):
 
     def __str__(self):
         return f"{self.actor_username}: {self.action} {self.target_username}"
+
+
+class LoginFailure(models.Model):
+    """A failed sign-in, kept for a day. See lockout.py."""
+
+    user_key = models.CharField(max_length=64)
+    address = models.CharField(max_length=50)
+    at = models.DateTimeField()
+
+    class Meta:
+        db_table = "login_failures"
+        indexes = [models.Index(fields=["address", "at"])]

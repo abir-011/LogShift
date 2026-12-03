@@ -1,6 +1,7 @@
 from datetime import datetime, time, timedelta, timezone as datetime_timezone
 
 from django.core import signing
+from django.conf import settings
 from django.db import DatabaseError, connection, transaction
 from django.db.models import Count, Max, Min
 from django.utils import timezone
@@ -147,6 +148,7 @@ class AdminLogSummaryView(APIView):
             "database_size_available": database_size_bytes is not None,
             "log_storage_size_bytes": log_storage_size_bytes,
             "log_storage_size_available": log_storage_size_bytes is not None,
+            "retention_days": settings.LOGSHIFT_LOG_RETENTION_DAYS,
         })
 
 class LogDeletionPreviewView(APIView):

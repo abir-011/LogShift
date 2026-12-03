@@ -485,6 +485,33 @@ docker compose exec web python manage.py alert_worker_health
 
 Superadmins manage accounts at `/administration/users/`. Every change is audited, accounts are deactivated rather than deleted, and the last active superadmin can't be removed. Users are not editable in Django admin. Create the first superadmin with `python manage.py createsuperuser`.
 
+### Sign-in protection
+
+Five failed sign-ins for a username from one address, or 30 from one address in total, pause sign-in from that address for 15 minutes. A superadmin resetting the password lifts it for that user.
+
+## Log Retention
+
+The alert worker deletes logs older than 90 days once a day and records each run in Log Management's deletion history. `LOGSHIFT_LOG_RETENTION_DAYS` changes the period; `0` turns it off. `python manage.py apply_retention --dry-run` shows what would go.
+
+## Backups
+
+`scripts/backup-db.sh` uploads a verified `pg_dump` to a private, encrypted, versioned S3 bucket (`terraform/backups.tf`), kept for 30 days.
+
+1. `terraform apply` in `terraform/`, and note the `logshift_backup_bucket` output.
+2. On the instance:
+
+   ```bash
+   mkdir -p ~/logshift-backup && chmod 700 ~/logshift-backup
+   echo 'BACKUP_BUCKET=<the bucket>' > ~/logshift-backup/config && chmod 600 ~/logshift-backup/config
+   ~/LogShift/scripts/backup-db.sh --force
+   ~/LogShift/scripts/restore-test.sh
+   (crontab -l 2>/dev/null | grep -v backup-db.sh; echo '17 * * * * $HOME/LogShift/scripts/backup-db.sh >> $HOME/logshift-backup/backup.log 2>&1') | crontab -
+   ```
+
+Cron runs hourly because the instance is sometimes stopped; the script makes at most one backup a day. Run `restore-test.sh` now and then: it restores the newest backup into a throwaway container and never touches the real database.
+
+To restore for real, stop `web` and `alerts`, create an empty database, and run `pg_restore --no-owner` into it. Keep the old database until the restored one is checked.
+
 ## Automated Testing
 
 Run the automated test suite inside the web container:

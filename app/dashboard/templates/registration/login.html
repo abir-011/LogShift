@@ -120,8 +120,12 @@
         <h1>LogShift</h1>
         <p class="subtitle">Observe. Investigate. Resolve.</p>
 
-        {% if form.errors %}
-            <p class="error">
+        {% if request.login_locked %}
+            <p class="error" role="alert">
+                Too many failed attempts. Wait 15 minutes, then try again.
+            </p>
+        {% elif form.errors %}
+            <p class="error" role="alert">
                 Invalid username or password. Please try again.
             </p>
         {% endif %}

@@ -181,6 +181,17 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Pause sign-in after repeated failures (accounts/lockout.py); must be first.
+AUTHENTICATION_BACKENDS = [
+    "accounts.lockout.LockoutBackend",
+    "django.contrib.auth.backends.ModelBackend",
+]
+
+# Delete logs older than this many days; 0 keeps everything.
+LOGSHIFT_LOG_RETENTION_DAYS = int(
+    os.environ.get("LOGSHIFT_LOG_RETENTION_DAYS", "90")
+)
+
 # Authentication redirects
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
