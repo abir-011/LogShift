@@ -158,7 +158,8 @@ jobs:
           # checkout, so ship this commit's versions before deploying.
           echo "Copying deploy files to EC2..."
           tar -czf - docker-compose.prod.yml Caddyfile \
-              scripts/deploy.sh scripts/duckdns-update.sh |
+              scripts/deploy.sh scripts/duckdns-update.sh \
+              scripts/backup-db.sh scripts/restore-test.sh |
             ssh -o StrictHostKeyChecking=accept-new \
               -i ~/.ssh/logshift_deploy \
               ubuntu@"$EC2_HOST" \
