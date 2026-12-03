@@ -2,7 +2,9 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from accounts.models import UserAudit
 from accounts.roles import ADMIN, set_role
+from alerts.models import Alert, AlertRule
 from django.core.cache import cache
 from django.db import IntegrityError
 from django.test import override_settings
@@ -1177,6 +1179,91 @@ class LogVolumeSeriesTests(APITestCase):
         )
 
         self.assertEqual(sum(item["count"] for item in series), 1)
+
+
+class ServiceRemoveTests(APITestCase):
+    URL = "/api/v1/services/remove/"
+
+    def setUp(self):
+        User = get_user_model()
+        self.root = User.objects.create_superuser("svc-root", password="test-password")
+        self.viewer = User.objects.create_user("svc-view", password="test-password")
+        self.admin = User.objects.create_user("svc-admin", password="test-password")
+        set_role(self.admin, ADMIN)
+        now = datetime.now(timezone.utc)
+        for environment, minutes in (("development", 30), ("simulation", 0)):
+            Service.objects.create(
+                service_name="auth-service",
+                environment=environment,
+                last_heartbeat=now - timedelta(minutes=minutes),
+            )
+        LogEvent.objects.create(
+            event_id="evt-remove-1", timestamp=now, service_name="retired-service",
+            environment="development", level="INFO", message="kept",
+        )
+        self.client.force_login(self.root)
+
+    def remove(self, environment="development", name="auth-service"):
+        return self.client.post(
+            self.URL, {"service_name": name, "environment": environment}, format="json"
+        )
+
+    def test_removes_only_that_environment_and_audits_it(self):
+        self.assertEqual(self.remove().status_code, 200)
+        self.assertEqual(Service.objects.get().environment, "simulation")
+        entry = UserAudit.objects.get()
+        self.assertEqual((entry.action, entry.actor, entry.target_username),
+                         ("service_removed", self.root, "auth-service"))
+        self.assertEqual(entry.detail["environment"], "development")
+        self.assertEqual(LogEvent.objects.count(), 1)
+
+    def test_resolves_its_heartbeat_alert_and_no_other(self):
+        rule = AlertRule.objects.create(
+            name="hb", kind="heartbeat_missing", severity="critical", threshold=120)
+        def alert(rule, environment):
+            return Alert.objects.create(
+                rule=rule, scope_key=f"auth-service/{environment}", severity="critical",
+                title="t", summary="s", threshold=1, observed_value=2, peak_value=2)
+        mine, other = alert(rule, "development"), alert(rule, "simulation")
+        rate = alert(AlertRule.objects.create(
+            name="er", kind="error_rate", severity="critical", threshold=20), "development")
+
+        self.assertEqual(self.remove().data["resolved_alerts"], 1)
+        for item, open_ in ((mine, False), (other, True), (rate, True)):
+            item.refresh_from_db()
+            self.assertEqual(item.is_open, open_)
+        self.assertEqual(mine.resolved_by, self.root)
+        self.assertIn("removed", mine.events.last().detail["note"])
+
+    def test_a_running_service_cannot_be_removed(self):
+        self.assertEqual(self.remove("simulation").status_code, 409)
+        self.assertEqual(Service.objects.count(), 2)
+        self.assertFalse(UserAudit.objects.exists())
+
+    def test_superadmin_only(self):
+        for user in (self.viewer, self.admin):
+            self.client.force_login(user)
+            self.assertEqual(self.remove().status_code, 403)
+        self.client.logout()
+        self.assertIn(self.remove().status_code, (401, 403))
+        self.assertEqual(Service.objects.count(), 2)
+
+    def test_csrf_is_enforced(self):
+        client = APIClient(enforce_csrf_checks=True)
+        client.force_login(self.root)
+        response = client.post(
+            self.URL, {"service_name": "auth-service", "environment": "development"},
+            format="json")
+        self.assertEqual(response.status_code, 403)
+
+    def test_bad_requests(self):
+        self.assertEqual(self.remove(name="nope").status_code, 404)
+        for data in ({}, {"service_name": "auth-service"}, {"service_name": 1, "environment": []}, []):
+            self.assertEqual(self.client.post(self.URL, data, format="json").status_code, 400)
+
+    def test_filter_names_are_listed_once_and_include_services_with_logs(self):
+        names = self.client.get("/api/v1/services/").data["service_names"]
+        self.assertEqual(names, ["auth-service", "retired-service"])
 
 
 class ServiceRecentActivityTests(APITestCase):

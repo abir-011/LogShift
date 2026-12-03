@@ -346,8 +346,15 @@ class ServiceListView(APIView):
             .order_by("environment")
         )
 
+        # Names to filter by: monitored services, and any that still have logs.
+        names = set(services.values_list("service_name", flat=True))
+        names.update(
+            LogEvent.objects.order_by().values_list("service_name", flat=True).distinct()
+        )
+
         return Response({
             "services": service_data,
+            "service_names": sorted(names - {""}),
             "environments": environments,
         })
 

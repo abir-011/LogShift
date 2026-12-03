@@ -640,6 +640,27 @@
             color: var(--red);
         }
 
+        .service-remove {
+            margin-top: 12px;
+            padding: 6px 10px;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md, 6px);
+            color: var(--muted-strong);
+            font: inherit;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .service-remove:hover {
+            border-color: var(--red);
+            color: var(--red);
+        }
+
+        .service-remove[hidden] {
+            display: none;
+        }
+
         .service-health-empty {
             color: var(--muted);
             font-size: 13px;
@@ -1734,7 +1755,7 @@
                 </span>
             </div>
 
-            <div class="service-health-grid" id="service-health-grid">
+            <div class="service-health-grid" id="service-health-grid" data-can-remove="{{ can_manage_users|yesno:'true,false' }}">
                 <div class="service-health-empty">
                     Loading monitored services...
                 </div>
@@ -2116,6 +2137,10 @@
             severityValues.some(value => value > 0);
     }
 
+    // Only hides the button; the server checks too.
+    const canRemoveServices =
+        document.getElementById("service-health-grid").dataset.canRemove === "true";
+
     async function loadServices() {
         try {
             const response = await fetch("/api/v1/services/");
@@ -2128,7 +2153,7 @@
             const services = data.services || [];
 
             // Update existing service filter dropdowns.
-        const serviceNames = services.map(service => service.service_name);
+        const serviceNames = data.service_names || [];
 
         const dropdowns = [
             document.getElementById("global-service"),
@@ -2175,6 +2200,41 @@
 
 
 
+    // The same service can run in several environments.
+    function serviceKey(service) {
+        return JSON.stringify([service.service_name, service.environment]);
+    }
+
+    async function removeService(service) {
+        if (!window.confirm(
+            `Remove ${service.service_name} (${service.environment})?\n\n` +
+            "It leaves Service Health and its Service down alert is resolved. " +
+            "Its logs are kept, and it comes back if it sends a heartbeat again."
+        )) return;
+
+        try {
+            const response = await fetch("/api/v1/services/remove/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value
+                },
+                body: JSON.stringify({
+                    service_name: service.service_name,
+                    environment: service.environment
+                })
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || data.detail || "Try again.");
+            }
+        } catch (error) {
+            window.alert(`Couldn't remove ${service.service_name}: ${error.message}`);
+        }
+        loadServices();
+        window.LogShiftAlerts?.refresh();
+    }
+
     function renderServiceHealth(services) {
         const grid = document.getElementById("service-health-grid");
         const summary = document.getElementById("service-health-summary");
@@ -2214,12 +2274,10 @@
         );
 
         const existingNames = existingCards.map(card =>
-            card.dataset.serviceName
+            card.dataset.serviceKey
         );
 
-        const incomingNames = services.map(service =>
-            service.service_name
-        );
+        const incomingNames = services.map(serviceKey);
 
         const structureChanged =
             JSON.stringify(existingNames) !== JSON.stringify(incomingNames);
@@ -2230,7 +2288,7 @@
             services.forEach(service => {
                 const card = document.createElement("div");
                 card.className = "service-health-card";
-                card.dataset.serviceName = service.service_name;
+                card.dataset.serviceKey = serviceKey(service);
 
                 const top = document.createElement("div");
                 top.className = "service-health-top";
@@ -2257,6 +2315,21 @@
                 );
 
                 card.append(top, details);
+
+                if (canRemoveServices) {
+                    const remove = document.createElement("button");
+                    remove.type = "button";
+                    remove.className = "service-remove";
+                    remove.dataset.role = "remove";
+                    remove.textContent = "Remove service";
+                    remove.setAttribute(
+                        "aria-label",
+                        `Remove ${service.service_name} (${service.environment})`
+                    );
+                    remove.addEventListener("click", () => removeService(service));
+                    card.append(remove);
+                }
+
                 grid.appendChild(card);
             });
         }
@@ -2265,9 +2338,12 @@
         services.forEach(service => {
             const card = Array.from(
                 grid.querySelectorAll(".service-health-card")
-            ).find(item => item.dataset.serviceName === service.service_name);
+            ).find(item => item.dataset.serviceKey === serviceKey(service));
 
             if (!card) return;
+
+            const remove = card.querySelector('[data-role="remove"]');
+            if (remove) remove.hidden = service.status !== "Down";
 
             const status = card.querySelector('[data-role="status"]');
 

@@ -12,6 +12,7 @@ class UserAudit(models.Model):
         ("deactivated", "Deactivated"),
         ("reactivated", "Reactivated"),
         ("password_reset", "Password reset"),
+        ("service_removed", "Service removed"),
     ]
 
     actor = models.ForeignKey(

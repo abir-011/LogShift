@@ -1182,9 +1182,7 @@
             try {
                 const data = await responseData(await fetch("/api/v1/services/"));
 
-                const services = [...new Set(
-                    data.services.map(service => service.service_name)
-                )].sort();
+                const services = data.service_names || [];
 
                 const environments = data.environments || [];
 

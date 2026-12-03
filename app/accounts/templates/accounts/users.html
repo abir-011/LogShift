@@ -1450,7 +1450,7 @@
     function auditText(entry) {
         const label = value => (ROLES.find(r => r[0] === value) || [])[1] || value;
         const d = entry.detail || {};
-        const extra = d.old ? ` (${label(d.old)} → ${label(d.new)})` : d.role ? ` as ${label(d.role)}` : "";
+        const extra = d.old ? ` (${label(d.old)} → ${label(d.new)})` : d.role ? ` as ${label(d.role)}` : d.environment ? ` (${d.environment})` : "";
         return `${entry.target}: ${entry.label.toLowerCase()}${extra} by ${entry.actor}`;
     }
 

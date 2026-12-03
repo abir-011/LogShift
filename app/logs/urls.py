@@ -8,6 +8,7 @@ from .views import (
     ServiceListView,
     ServiceHeartbeatView,
 )
+from .service_views import ServiceRemoveView
 from .admin_views import (
     AdminLogSummaryView,
     LogDeletionPreviewView,
@@ -20,6 +21,7 @@ urlpatterns = [
     path("logs/batch/", BatchLogIngestView.as_view(), name="log-batch-ingest"),
     path("logs/<str:event_id>/", LogDetailView.as_view(), name="log-detail"),
     path("stats/", LogStatsView.as_view(), name="log-stats"),
+    path("services/remove/", ServiceRemoveView.as_view(), name="service-remove"),
     path("services/", ServiceListView.as_view(), name="service-list"),
     path(
         "admin/logs/summary/",

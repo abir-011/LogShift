@@ -498,9 +498,11 @@ docker compose exec web python manage.py alert_worker_health
 |---|---|---|---|
 | Dashboards, logs and alerts; acknowledge, resolve and comment | Yes | Yes | Yes |
 | Log Management, alert rules | No | Yes | Yes |
-| Users and roles, Django admin | No | No | Yes |
+| Users and roles, removing retired services, Django admin | No | No | Yes |
 
 Superadmins manage accounts at `/administration/users/`. Every change is audited, accounts are deactivated rather than deleted, and the last active superadmin can't be removed. Users are not editable in Django admin. Create the first superadmin with `python manage.py createsuperuser`.
+
+A superadmin can remove a service that is Down from its Service Health card. Its logs are kept, its Service down alert is resolved, the removal is audited with the account changes, and it comes back if it sends a heartbeat again.
 
 ### Sign-in protection
 
