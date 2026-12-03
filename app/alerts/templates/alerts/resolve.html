@@ -1416,6 +1416,9 @@
 
     let activeTab = "open";
     let selectedId = null;
+    let selectedPanel = null;
+    let openLoaded = false;
+    let openRequest = 0;
     let historyPage = 1;
 
     function el(tag, attrs = {}, ...children) {
@@ -1472,17 +1475,12 @@
 
     // ---- Summary ----
 
-    async function loadSummary() {
-        try {
-            const s = await api("/api/v1/alerts/summary/");
-            setCount("critical", s.critical);
-            setCount("warning", s.warning);
-            document.getElementById("count-acknowledged").textContent = s.acknowledged;
-            document.getElementById("tab-open-count").textContent = s.open ? `(${s.open})` : "";
-            renderWorker(s.worker);
-        } catch (error) {
-            console.error("Alert summary error:", error);
-        }
+    function renderSummary(s) {
+        setCount("critical", s.critical);
+        setCount("warning", s.warning);
+        document.getElementById("count-acknowledged").textContent = s.acknowledged;
+        document.getElementById("tab-open-count").textContent = s.open ? `(${s.open})` : "";
+        renderWorker(s.worker);
     }
 
     function setCount(kind, value) {
@@ -1510,10 +1508,15 @@
 
     async function loadOpen() {
         const list = document.getElementById("open-list");
+        const request = ++openRequest;
         try {
             const data = await api("/api/v1/alerts/?status=open&page_size=100");
+            if (request !== openRequest) return;
             renderOpen(data.results);
+            openLoaded = true;
         } catch (error) {
+            // Keep showing the last list if a background refresh fails.
+            if (openLoaded) return;
             list.replaceChildren(el("div", { class: "empty-state", text: "Couldn't load alerts. Try refreshing." }));
         }
     }
@@ -1525,12 +1528,11 @@
             list.replaceChildren(el("div", { class: "empty-state" },
                 el("strong", { text: "No open alerts" }),
                 "Every enabled rule is passing."));
-            if (selectedId !== null && activeTab === "open") {
-                selectedId = null;
-                resetDetail("detail-panel");
-            }
             return;
         }
+
+        const focusedId = list.contains(document.activeElement)
+            ? document.activeElement.dataset.id : null;
 
         list.replaceChildren(...alerts.map(alert => {
             const acknowledged = alert.status === "acknowledged";
@@ -1552,34 +1554,54 @@
                         : el("span", { class: `severity-pill ${alert.severity}`, text: alert.severity }),
                     el("span", { text: openFor(alert), title: `Since ${T.preciseWithZone(alert.started_at, { ms: false })}` })));
         }));
+
+        if (focusedId) list.querySelector(`[data-id="${focusedId}"]`)?.focus({ preventScroll: true });
     }
 
     // ---- Detail panel ----
 
-    function resetDetail(panelId) {
-        const panel = document.getElementById(panelId);
-        panel.replaceChildren(el("div", { class: "empty-state", style: "border: 0; padding: 20px 0;" },
-            el("strong", { text: "Select an alert" }),
-            "Its evidence, actions and timeline show here."));
-    }
-
     async function selectAlert(id, panelId) {
         selectedId = id;
+        selectedPanel = panelId;
         document.querySelectorAll(".alert-row").forEach(row =>
             row.setAttribute("aria-pressed", String(Number(row.dataset.id) === id)));
         history.replaceState(null, "", `#alert-${id}`);
 
         try {
             const alert = await api(`/api/v1/alerts/${id}/`);
-            renderDetail(alert, panelId);
+            // A newer selection may have been made while this loaded.
+            if (selectedId === id && selectedPanel === panelId) renderDetail(alert, panelId);
         } catch (error) {
+            if (selectedId !== id || selectedPanel !== panelId) return;
             document.getElementById(panelId).replaceChildren(
                 el("div", { class: "empty-state", text: "Couldn't load this alert." }));
         }
     }
 
-    function renderDetail(alert, panelId) {
+    // Background refresh of the selected alert; keeps any draft note.
+    async function refreshDetail() {
+        const id = selectedId;
+        const panelId = selectedPanel;
+        if (id === null || panelId !== "detail-panel" || activeTab !== "open") return;
+        try {
+            const alert = await api(`/api/v1/alerts/${id}/`);
+            if (selectedId === id && selectedPanel === panelId) renderDetail(alert, panelId);
+        } catch (error) {
+            console.error("Alert refresh error:", error);
+        }
+    }
+
+    function renderDetail(alert, panelId, keepDraft = true) {
         const panel = document.getElementById(panelId);
+        const previous = panel.dataset.alertId === String(alert.id) && keepDraft
+            ? panel.querySelector(".note-box") : null;
+        const draft = previous && {
+            text: previous.value,
+            focused: document.activeElement === previous,
+            start: previous.selectionStart,
+            end: previous.selectionEnd,
+        };
+        panel.dataset.alertId = alert.id;
         const isOpen = alert.status !== "resolved";
         const message = el("p", { class: "action-message", role: "status" });
         const note = el("textarea", {
@@ -1602,7 +1624,10 @@
                     method: "POST",
                     body: JSON.stringify({ note: text }),
                 });
-                renderDetail(updated, panelId);
+                // Acknowledging doesn't send the note, so keep it as a draft.
+                if (selectedId === alert.id && selectedPanel === panelId) {
+                    renderDetail(updated, panelId, action === "acknowledge");
+                }
                 refresh();
                 window.LogShiftAlerts?.refresh();
             } catch (error) {
@@ -1658,6 +1683,14 @@
             message,
             el("p", { class: "panel-title", text: "Timeline" }),
             timeline);
+
+        if (draft) {
+            note.value = draft.text;
+            if (draft.focused) {
+                note.focus({ preventScroll: true });
+                note.setSelectionRange(draft.start, draft.end);
+            }
+        }
     }
 
     // ---- History ----
@@ -1786,6 +1819,7 @@
             const node = document.getElementById(`panel-${panel}`);
             if (node) node.hidden = panel !== name;
         });
+        if (name === "open") loadOpen();
         if (name === "history") loadHistory(1);
         if (name === "rules") loadRules();
         if (name !== "open") history.replaceState(null, "", `#${name}`);
@@ -1795,9 +1829,11 @@
         tab.addEventListener("click", () => showTab(tab.dataset.tab)));
 
     function refresh() {
-        loadSummary();
         if (activeTab === "open") loadOpen();
         if (activeTab === "history") loadHistory();
+        // Don't redraw rules under someone who is editing one.
+        const editing = document.activeElement?.closest("#panel-rules");
+        if (activeTab === "rules" && !editing) loadRules();
     }
 
     // Deep links: #history, #rules, #alert-12.
@@ -1809,15 +1845,13 @@
     }
 
     refresh();
-    setInterval(() => {
-        // Don't redraw the selected alert while someone is typing a note.
-        if (document.activeElement && document.activeElement.classList.contains("note-box")) {
-            loadSummary();
-            return;
-        }
+    // alerts-badge.js polls the summary (every 15 s, and when the tab is
+    // shown again); everything on this page follows that one clock.
+    document.addEventListener("logshift:alertsummary", event => {
+        renderSummary(event.detail);
         refresh();
-        if (selectedId !== null && activeTab === "open") selectAlert(selectedId, "detail-panel");
-    }, 30000);
+        refreshDetail();
+    });
 })();
 </script>
 {% include "dashboard/_profile_settings.html" %}

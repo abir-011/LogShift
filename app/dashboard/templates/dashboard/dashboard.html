@@ -2981,6 +2981,7 @@
         loadServices();
         loadStats();
         loadLogs();
+        window.LogShiftAlerts?.refresh();
     }
 
     // Allow Enter to trigger search.
@@ -3020,15 +3021,9 @@
     function initializeDashboard() {
         refreshDashboard();
 
-        // Refresh service health every 15 seconds.
-        setInterval(() => {
-            if (!document.hidden) {
-                loadServices();
-            }
-        }, 15000);
-
-        // Refresh overview, charts and recent logs every 30 seconds.
-        setInterval(async () => {
+        // Everything refreshes together, at the same pace as the alerts
+        // badge, so the cards never disagree for long.
+        const refreshInBackground = async () => {
             if (document.hidden || isStatsAndLogsRefreshing) {
                 return;
             }
@@ -3036,7 +3031,7 @@
             isStatsAndLogsRefreshing = true;
 
             try {
-                const refreshTasks = [loadStats()];
+                const refreshTasks = [loadServices(), loadStats()];
 
                 const modal = document.getElementById("log-details-modal");
 
@@ -3050,7 +3045,10 @@
             } finally {
                 isStatsAndLogsRefreshing = false;
             }
-        }, 30000);
+        };
+
+        setInterval(refreshInBackground, 15000);
+        document.addEventListener("visibilitychange", refreshInBackground);
     }
 
     // Redraw charts in the new colours when the theme changes.

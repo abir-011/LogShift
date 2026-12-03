@@ -1805,13 +1805,21 @@
 
     function refreshInfrastructure() {
         loadInfrastructureMetrics();
+        window.LogShiftAlerts?.refresh();
     }
 
     function initializeInfrastructure() {
         refreshInfrastructure();
 
-        // Refresh infrastructure metrics every 5 minutes.
-        setInterval(loadInfrastructureMetrics, 300000);
+        // Refresh every minute, and when the tab is shown again.
+        const refreshInBackground = () => {
+            if (!document.hidden) {
+                loadInfrastructureMetrics();
+            }
+        };
+
+        setInterval(refreshInBackground, 60000);
+        document.addEventListener("visibilitychange", refreshInBackground);
     }
 
     // Redraw the chart in the new colours when the theme changes.

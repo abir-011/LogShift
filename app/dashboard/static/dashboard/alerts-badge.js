@@ -7,9 +7,16 @@
 (function () {
     "use strict";
 
-    const REFRESH_MS = 60000;
+    const REFRESH_MS = 15000;
+    let pending = null;
 
-    async function update() {
+    // Callers during a running request share it instead of starting another.
+    function update() {
+        pending = pending || fetchSummary().finally(() => { pending = null; });
+        return pending;
+    }
+
+    async function fetchSummary() {
         const badges = document.querySelectorAll("[data-alert-badge]");
         if (!badges.length) return;
 
@@ -40,7 +47,11 @@
 
     function start() {
         update();
-        setInterval(update, REFRESH_MS);
+        setInterval(() => { if (!document.hidden) update(); }, REFRESH_MS);
+        // Browsers slow timers in background tabs: catch up on return.
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) update();
+        });
     }
 
     if (document.readyState === "loading") {
