@@ -112,9 +112,31 @@ ensure_alerts_worker() {
         return 0
     fi
 
-    if ! IMAGE_TAG="$tag" docker compose         -f "$COMPOSE_FILE" up -d --no-deps alerts; then
+    if ! IMAGE_TAG="$tag" docker compose \
+        -f "$COMPOSE_FILE" up -d --no-deps alerts; then
         echo "WARNING: Could not start the alert worker. Alerts are not being checked."
     fi
+}
+
+# Keep the newest three LogShift images, and always the running one and the
+# one to roll back to. Never fails a deploy.
+prune_images() {
+    local repo="$ECR_REGISTRY/$ECR_REPOSITORY"
+    local tag kept=0
+
+    while read -r tag; do
+        if [[ "$tag" == "$LATEST_TAG" || "$tag" == "$CURRENT_TAG" ]] || (( kept < 3 )); then
+            kept=$((kept + 1))
+            continue
+        fi
+        # Without --force, Docker refuses to remove an image in use.
+        docker rmi "$repo:$tag" >/dev/null 2>&1 &&
+            echo "Removed old image $tag" ||
+            echo "WARNING: Could not remove old image $tag"
+    done < <(
+        docker images "$repo" --format '{{.CreatedAt}}|{{.Tag}}' |
+            sort -r | cut -d'|' -f2 | grep -E '^[0-9a-f]{40}$' || true
+    )
 }
 
 if [[ "$LATEST_TAG" == "$CURRENT_TAG" ]]; then
@@ -161,6 +183,7 @@ for attempt in {1..12}; do
         echo "Deployment successful: $LATEST_TAG"
         ensure_caddy "$LATEST_TAG"
         ensure_alerts_worker "$LATEST_TAG"
+        prune_images || echo "WARNING: Image cleanup did not finish."
         exit 0
     fi
 
