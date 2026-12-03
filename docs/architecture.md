@@ -58,13 +58,11 @@ The application runs in Docker Compose, both locally for development and on a si
 
 ### 3.1 Simulated Services
 
-The project currently includes three independent Python scripts:
+The project includes one Python script that plays three services:
 
-- `payment_service.py`
-- `auth_service.py`
-- `order_service.py`
+- `simulate.py` (auth, order and payment services)
 
-Each script generates structured application events containing information such as:
+It generates structured application events containing information such as:
 
 - Event ID and timestamp.
 - Service name and version.

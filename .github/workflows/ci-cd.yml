@@ -61,6 +61,9 @@ jobs:
         working-directory: app
         run: python manage.py test
 
+      - name: Run simulator tests
+        run: python -m unittest discover -s simulated-services
+
       - name: Configure AWS credentials
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: aws-actions/configure-aws-credentials@v4

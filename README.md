@@ -112,9 +112,11 @@ LogShift/
 │   ├── manage.py
 │   └── requirements.txt
 ├── simulated-services/
-│   ├── payment_service.py
-│   ├── auth_service.py
-│   └── order_service.py
+│   ├── simulate.py
+│   ├── traffic.py
+│   ├── scenarios.py
+│   ├── sender.py
+│   └── test_simulator.py
 ├── docs/
 ├── Dockerfile
 ├── docker-compose.yml
@@ -438,15 +440,28 @@ GET /api/v1/logs/?service_name=payment-service&level=ERROR&search=timeout
 
 ## Simulated Services
 
-LogShift includes three lightweight Python scripts that generate sample telemetry events:
+One script plays auth, order and payment services that call each other, with shared trace IDs, realistic latency and under 1% errors. It needs only Python.
 
 ```bash
-python simulated-services/payment_service.py
-python simulated-services/auth_service.py
-python simulated-services/order_service.py
+python simulated-services/simulate.py                             # normal traffic until Ctrl+C
+python simulated-services/simulate.py --scenario payment-outage   # an incident, then recovery
+python simulated-services/simulate.py --backfill 7d               # about 4000 past logs, then stop
+python simulated-services/simulate.py --dry-run                   # show a sample, send nothing
 ```
 
-These scripts send generated events to the local LogShift ingestion API.
+| Scenario | What happens | Default alerts it raises |
+|---|---|---|
+| `payment-outage` | The payment gateway times out; orders fail with it | Error rate: payment and order |
+| `slow-db` | Latency climbs and order queries time out | Error rate: order |
+| `bad-deploy` | order-service 2.4.0 ships a bug, then is rolled back | Error rate: order |
+| `service-down` | payment-service sends no logs or heartbeats | Service down: payment; error rate: order |
+| `traffic-spike` | Six times the traffic, a little slower | None |
+
+An incident starts after 2 minutes and lasts 10 (`--after`, `--duration`). At the default `--rate`, shorter incidents may be too quiet to raise an alert. Stopping the script raises Service down for all three services, as their heartbeats stop.
+
+`LOGSHIFT_URL` or `--url` sets the target and `LOGSHIFT_INGEST_API_KEY` the key; for `localhost:8000` the key is read from `.env` if unset. Any other target, including another local port, asks before sending (`--yes` skips that). Events are batched and retried, so a LogShift restart loses nothing as long as the script keeps running; up to 10,000 events are queued.
+
+Run its tests with `python -m unittest discover -s simulated-services`.
 
 ## Alerting
 
